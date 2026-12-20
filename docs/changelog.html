@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Changelog | burritoSec</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-inner">
+        <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>burritoSec</span>
+            <span class="brand-ver">v0.5.0</span>
+        </a>
+        <nav aria-label="Primary">
+            <ul class="nav-links">
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="features.html">Feature reference</a></li>
+                <li><a href="versioning.html">Versioning</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-secondary btn-sm" href="index.html">Back to site</a>
+    </div>
+</header>
+
+<nav class="doc-nav-bar" aria-label="Documentation pages">
+    <div class="wrap">
+        <ul class="doc-nav-list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="docker-demo.html">Docker demo</a></li>
+            <li><a href="unkernel.html">unkernel</a></li>
+            <li><a href="readme.html">README</a></li>
+            <li><a href="security.html">Security</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html" aria-current="page">Changelog</a></li>
+        </ul>
+    </div>
+</nav>
+
+<main class="doc-wrap">
+    <article class="doc-article">
+        <h1>Changelog</h1>
+
+        <h2>[Unreleased]</h2>
+
+        <h3>Added</h3>
+        <ul>
+            <li>Added the project-wide <strong>MIT License</strong> (<code>LICENSE</code>).</li>
+            <li>Static HTML documentation and one-page site under <code>docs/</code> (<a href="index.html">Overview</a>, <a href="features.html">Feature reference</a>, <a href="demo.html">3-client demo</a>, <a href="readme.html">README</a>, <a href="security.html">Security</a>, <a href="versioning.html">Versioning</a>, <a href="changelog.html">Changelog</a>, <a href="docker-demo.html">Docker demo</a>, <a href="unkernel.html">unkernel</a>) with curated live web and CLI screenshots under <code>docs/assets/screenshots/</code> captured against Windows 11 (<code>ws-01-win11</code>), Debian 12, and Fedora 42.</li>
+            <li>Source-export allowlist support for <code>docs/</code> and PNG-magic-validated curated screenshots under <code>docs/assets/screenshots/</code>, plus a <code>make github-export</code> target in <code>Makefile</code> that exports the clean source tree into a separate directory ready for GitHub import.</li>
+        </ul>
+
+        <h3>Changed</h3>
+        <ul>
+            <li>Restricted GitHub source exports (and <code>.gitattributes</code> <code>export-ignore</code>) so AI/agent files, project tests, CI/release workflows, and internal-only scripts/docs are excluded; only client/server code, web code, Makefiles, demo build support, and essential repo metadata are exported.</li>
+        </ul>
+
+        <h3>Fixed</h3>
+        <ul>
+            <li>Resolved undeclared <code>apiKey</code> reference in dashboard <code>refreshCollected()</code> (<code>multi_APIrvserver/static/index.html</code>).</li>
+            <li>Aligned stale crate labels in the <code>/build</code> feature list (<code>multi_APIrvserver/static/build.js</code>) with <code>Cargo.toml</code> (<code>tokio</code> for <code>netscan</code>, <code>frnsc-hive</code> for <code>reg_analyze</code>).</li>
+        </ul>
+
+        <h2>[0.5.0] - 2026-12-18</h2>
+
+        <h3>Added</h3>
+        <ul>
+            <li>GitHub source-export tooling: a clean ZIP with source revision metadata and a SHA-256 checksum, without local evidence or the private Git history.</li>
+            <li>Automated source/package validation, advisory and secret scanning, and a manually triggered draft-release workflow.</li>
+            <li>A project-wide versioning workflow, checked Cargo versions, and CLI <code>--version</code> output. <code>0.5.0</code> is the first unified development baseline (the highest existing crate version), not an already published release.</li>
+        </ul>
+
+        <h3>Changed</h3>
+        <ul>
+            <li>Updated dependency locks, maintained ZIP support, and bounded native TCP scanning (32 concurrent probes, at most 1,024 ports per command).</li>
+            <li>Bound the HTTP listener to the operator-selected address; demo agents and distro test runtimes now use an unprivileged user and dropped capabilities.</li>
+            <li>Excluded test evidence, compiled test binaries, caches, and machine-local tooling from source control, while preserving local test logs.</li>
+            <li>Replaced sample API-key defaults with required configuration and replaced the Windows harness's hardcoded password with an environment variable.</li>
+            <li>Documented the lab-only scope and transport and security limitations.</li>
+        </ul>
+
+        <h3>Removed</h3>
+        <ul>
+            <li>Retired the <code>toRemove/</code> source copies (already deleted in the working tree) from the maintained source tree; Git history retains them.</li>
+            <li>The compiled Windows marker executable remains reproducible from <code>marker.c</code>.</li>
+        </ul>
+
+        <h3>Known limitations</h3>
+        <ul>
+            <li>Agent transport is not suitable for untrusted networks or sensitive data.</li>
+        </ul>
+    </article>
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <ul class="footer-links">
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="features.html">Feature reference</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="security.html">Security policy</a></li>
+        </ul>
+        <p class="footer-note">burritoSec v0.5.0 documentation</p>
+    </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

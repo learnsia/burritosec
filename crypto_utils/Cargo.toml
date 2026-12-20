@@ -1,0 +1,17 @@
+[package]
+name = "crypto_utils"
+version = "0.5.0"
+edition = "2021"
+
+# Source distribution, not a crates.io package. The project-wide license has
+# not been selected; do not imply that one of the vendored dependencies licenses
+# this project's own source.
+publish = false
+
+[dependencies]
+aes-gcm = "0.10"
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+hex = "0.4"

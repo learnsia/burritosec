@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>burritoSec | Adversary simulation and distributed automation in Rust</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-inner">
+        <a class="brand" href="#top">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>burritoSec</span>
+            <span class="brand-ver">v0.5.0</span>
+        </a>
+        <nav aria-label="Primary">
+            <ul class="nav-links">
+                <li><a href="#architecture">Architecture</a></li>
+                <li><a href="#demo">3-client demo</a></li>
+                <li><a href="#commands">Commands</a></li>
+                <li><a href="#interfaces">API &amp; builder</a></li>
+                <li><a href="#deploy">Deploy &amp; limits</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-secondary btn-sm" href="features.html">Full docs</a>
+    </div>
+</header>
+
+<main id="top">
+
+    <!-- Hero -->
+    <section class="hero">
+        <div class="wrap hero-grid">
+            <div>
+                <div class="hero-meta">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span>Rust 1.95.0 · Linux, macOS, Windows</span>
+                </div>
+                <h1>Run commands, transfer files, and collect triage artifacts across lab VMs from one Rust server</h1>
+                <p class="hero-lead">
+                    burritoSec pairs one server binary with a feature-gated agent across TCP. Drive targets from an embedded web dashboard, a shell-only console, or a JSON HTTP API over live WebSocket updates.
+                </p>
+                <div class="hero-actions">
+                    <a class="btn btn-primary" href="#demo">Inspect 3-client demo</a>
+                    <a class="btn btn-secondary" href="features.html">Read all 44 commands</a>
+                </div>
+                <div class="scope-note">
+                    <strong>Lab-only research source (v0.5.0 unreleased baseline).</strong>
+                    Built for isolated security training environments you own or have written authorization to test. MIT licensed; read <a href="security.html">Security policy</a> before running.
+                </div>
+            </div>
+
+            <div class="viewer" aria-label="Live product screenshots">
+                <div class="viewer-bar">
+                    <div class="viewer-tabs" role="tablist" aria-label="Interface views">
+                        <button class="viewer-tab" role="tab" aria-selected="true" data-target="view-web"
+                            data-caption="multi_rvserver --mode web · exec whoami across 3 clients">Web dashboard</button>
+                        <button class="viewer-tab" role="tab" aria-selected="false" data-target="view-cli"
+                            data-caption="multi_rvserver --mode cli · sysbasic across 3 clients">CLI console</button>
+                        <button class="viewer-tab" role="tab" aria-selected="false" data-target="view-build"
+                            data-caption="GET /build · Cargo feature compiler">Client builder</button>
+                    </div>
+                    <span class="viewer-caption" id="hero-viewer-caption">multi_rvserver --mode web · exec whoami across 3 clients</span>
+                </div>
+                <div class="viewer-stage">
+                    <div class="viewer-panel active" id="view-web" role="tabpanel">
+                        <img src="assets/screenshots/web-dashboard-3clients.png"
+                            alt="burritoSec web dashboard with Debian 12, Fedora 42, and Windows 11 selected simultaneously running exec whoami">
+                    </div>
+                    <div class="viewer-panel" id="view-cli" role="tabpanel">
+                        <img src="assets/screenshots/cli-console-3clients.png"
+                            alt="burritoSec CLI console listing three agents and executing pwd and sysbasic on Debian 12, Fedora 42, and Windows 11">
+                    </div>
+                    <div class="viewer-panel" id="view-build" role="tabpanel">
+                        <img src="assets/screenshots/web-client-builder.png"
+                            alt="burritoSec custom client builder page showing Core, SSH, and Windows Forensics feature toggles and generated Cargo build command">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Summary strip -->
+    <section class="wrap" aria-label="Project summary">
+        <div class="summary-strip">
+            <div class="stat-item">
+                <div class="stat-value">44</div>
+                <div class="stat-label">Client commands across 6 Cargo feature groups</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">1</div>
+                <div class="stat-label">Server binary supporting web and CLI modes</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">4</div>
+                <div class="stat-label">Maintained Rust crates sharing one SemVer version</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">3</div>
+                <div class="stat-label">Native build targets: Linux, macOS, and Windows</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Architecture -->
+    <section class="section" id="architecture">
+        <div class="wrap">
+            <div class="section-head">
+                <div>
+                    <h2 class="section-title">Architecture and wire protocol</h2>
+                    <p class="section-desc">
+                        Components are separate Cargo projects pinned to Rust 1.95.0. Agents open an outbound TCP connection to the server, identify themselves, and wait for null-terminated commands.
+                    </p>
+                </div>
+            </div>
+
+            <div class="arch-layout">
+                <div class="panel">
+                    <h3>Request path and shared state</h3>
+                    <div class="arch-diagram" role="img" aria-label="Architecture diagram showing Browser and CLI feeding multi_rvserver over TCP to multi_rvclient agents">
+<span class="dim">Browser (HTMX + /ws) ──┐</span>
+<span class="dim">JSON API (X-API-Key)  ──┼─&gt;</span> <span class="hl">multi_rvserver</span> <span class="dim">(Arc&lt;Mutex&lt;Vec&lt;ClientInfo&gt;&gt;&gt;)</span>
+<span class="dim">CLI console (--mode cli) ┘       │</span> <span class="dim">pending_requests (mpsc, 30s sync)</span>
+<span class="dim">                                └──</span> <span class="ok">TCP :61179 (\\0-framed, optional AES-256-GCM)</span>
+<span class="dim">                                          ├──</span> <span class="hl">ws-01-win11</span> <span class="dim">(x86_64 Windows 11)</span>
+<span class="dim">                                          ├──</span> <span class="ok">debian-12</span> <span class="dim">(Linux container)</span>
+<span class="dim">                                          └──</span> <span class="ok">fedora-42</span> <span class="dim">(Linux container)</span>
+                    </div>
+                    <p>
+                        Static dashboard files are compiled directly into <code>multi_rvserver</code> with <code>include_str!</code>. Each connected agent gets a reader thread that routes replies to pending synchronous API callers and pushes WebSocket broadcasts to open browser tabs.
+                    </p>
+                </div>
+
+                <div class="panel">
+                    <h3>Runtime components</h3>
+                    <ul class="spec-list">
+                        <li>
+                            <span class="spec-k">multi_rvserver</span>
+                            <span class="spec-v">Dual-mode server. <code>--mode web</code> starts the HTTP dashboard (<code>:61180</code>), JSON API, WebSocket feed, and <code>/build</code> compiler. <code>--mode cli</code> runs the <code>&gt;</code> shell console with no web listener.</span>
+                        </li>
+                        <li>
+                            <span class="spec-k">multi_rvclient</span>
+                            <span class="spec-v">Cross-platform agent with Cargo feature gates (<code>core</code>, <code>forensic</code>, <code>netscan</code>, <code>smb</code>, <code>ssh</code>, <code>win-forensics</code>) to compile minimal or full builds.</span>
+                        </li>
+                        <li>
+                            <span class="spec-k">crypto_utils</span>
+                            <span class="spec-v">Optional HMAC-SHA256 challenge-response handshake (<code>--psk</code>) and AES-256-GCM per-message encryption (<code>--encrypt</code>).</span>
+                        </li>
+                        <li>
+                            <span class="spec-k">downloader</span>
+                            <span class="spec-v">Optional HTTP persistence/watchdog lab fixture kept separate from the core agent.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3-Client Demo -->
+    <section class="section" id="demo">
+        <div class="wrap">
+            <div class="section-head">
+                <div>
+                    <h2 class="section-title">Live three-client demonstration</h2>
+                    <p class="section-desc">
+                        Verified live against three targets simultaneously: Windows 11 on the <code>ws-01</code> lab mesh plus two non-root Linux containers. Shared commands run across all three clients; platform commands run where the underlying OS APIs exist.
+                    </p>
+                </div>
+                <a class="btn btn-secondary btn-sm" href="demo.html">Full walkthrough</a>
+            </div>
+
+            <div class="roster">
+                <div class="agent-card">
+                    <div class="agent-card-top">
+                        <span class="agent-id"><span class="status-dot"></span>Agent 0 · debian-12</span>
+                        <span class="os-pill">Linux 12</span>
+                    </div>
+                    <div class="agent-host">debian-12-lab</div>
+                    <div class="agent-role">UID 65532, dropped capabilities. Exercised for cross-platform queries, <code>cronlist</code>, <code>bodyfile</code> (467 files), <code>netscan</code>, and file round-trips.</div>
+                </div>
+                <div class="agent-card">
+                    <div class="agent-card-top">
+                        <span class="agent-id"><span class="status-dot"></span>Agent 1 · fedora-42</span>
+                        <span class="os-pill">Linux 45</span>
+                    </div>
+                    <div class="agent-host">fedora-42-lab</div>
+                    <div class="agent-role">UID 65532, minimal base image. Exercised for cross-platform queries, <code>svcstats</code>, <code>bodyfile</code> (774 files), <code>netscan</code>, and <code>triage</code> ZIP upload.</div>
+                </div>
+                <div class="agent-card">
+                    <div class="agent-card-top">
+                        <span class="agent-id"><span class="status-dot"></span>Agent 2 · ws-01-win11</span>
+                        <span class="os-pill">Windows 11</span>
+                    </div>
+                    <div class="agent-host">ws-01-win11 (build 26200)</div>
+                    <div class="agent-role">x86_64 build on the <code>ws-01</code> mesh. Exercised for cross-platform queries plus <code>reg_live</code>, <code>reg_analyze</code>, <code>prefetch</code>, <code>amcache</code>, <code>memexec</code>, and <code>triage</code>.</div>
+                </div>
+            </div>
+
+            <div class="demo-tabs-bar" role="tablist" aria-label="Verified command outputs">
+                <button class="demo-tab" role="tab" aria-selected="true" data-target="out-cross">All 3 clients (shared queries)</button>
+                <button class="demo-tab" role="tab" aria-selected="false" data-target="out-win11">Windows 11 forensics</button>
+                <button class="demo-tab" role="tab" aria-selected="false" data-target="out-linux">Linux ops and collected ZIPs</button>
+            </div>
+
+            <div class="demo-output-box active" id="out-cross" role="tabpanel">
+                <div class="term-header">
+                    <div class="term-header-left"><span class="status-dot"></span><span>multi_rvserver --mode cli</span></div>
+                    <span>pwd and sysbasic across Agent 0, Agent 1, Agent 2</span>
+                </div>
+<pre><code>&gt; 0 pwd
+<span class="hl-dim">&gt; [Agent 0]:</span> <span class="hl-deb">/app</span>
+&gt; 1 pwd
+<span class="hl-dim">&gt; [Agent 1]:</span> <span class="hl-fed">/app</span>
+&gt; 2 pwd
+<span class="hl-dim">&gt; [Agent 2]:</span> <span class="hl-win">C:\WINDOWS\system32</span>
+
+&gt; 0 sysbasic
+<span class="hl-deb">System name:             Some("Debian GNU/Linux")</span>
+<span class="hl-dim">System OS version:       Some("12")</span>
+<span class="hl-deb">System host name:        Some("debian-12-lab")</span>
+
+&gt; 1 sysbasic
+<span class="hl-fed">System name:             Some("Fedora Linux")</span>
+<span class="hl-dim">System OS version:       Some("45")</span>
+<span class="hl-fed">System host name:        Some("fedora-42-lab")</span>
+
+&gt; 2 sysbasic
+<span class="hl-win">System name:             Some("Windows")</span>
+<span class="hl-dim">System OS version:       Some("11 (26200)")</span>
+<span class="hl-win">System host name:        Some("ws-01-win11")</span></code></pre>
+            </div>
+
+            <div class="demo-output-box" id="out-win11" role="tabpanel">
+                <div class="term-header">
+                    <div class="term-header-left"><span class="status-dot"></span><span>Agent 2 · ws-01-win11</span></div>
+                    <span>Windows-only forensic commands (x86_64-pc-windows-gnu)</span>
+                </div>
+<pre><code>&gt; 2 reg_live SOFTWARE\Microsoft\Windows NT\CurrentVersion
+<span class="hl-dim">&gt; [Agent 2]: === Live Registry: SOFTWARE\Microsoft\Windows NT\CurrentVersion ===</span>
+BuildLab = SZ("26100.ge_release.240331-1435")
+CurrentBuild = SZ("26200")
+DisplayVersion = SZ("25H2")
+EditionID = SZ("Professional")
+LCUVer = SZ("10.0.26100.8037")
+
+&gt; 2 reg_analyze C:\BurritoDemo\software.hive
+<span class="hl-win">=== Registry Analysis: C:\BurritoDemo\software.hive ===</span>
+Top-level keys: 15
+  Classes, Clients, Google, Intel, Microsoft, Mozilla, ODBC, OpenSSH, Policies, WOW6432Node
+
+&gt; 2 prefetch
+<span class="hl-win">=== Prefetch Analysis: C:\Windows\Prefetch ===</span>
+  AGGREGATORHOST.EXE-8DA5EB72.pf
+  AM_BASE.EXE-3F70DC95.pf
+  APPACTIONS.EXE-FC361A26.pf
+  ARP.EXE-ED14DF84.pf
+
+&gt; 2 amcache
+Error opening Amcache hive: The process cannot access the file because it is being used by another process (os error 32)
+
+&gt; 2 memexec &lt;base64(marker.exe)&gt;
+<span class="hl-win">PE executed from memory successfully.</span>
+
+&gt; 2 triage C:\BurritoDemo\win11-triage.zip
+<span class="hl-dim">Triage complete: 2 files collected to C:\BurritoDemo\win11-triage.zip</span></code></pre>
+            </div>
+
+            <div class="demo-output-box" id="out-linux" role="tabpanel">
+                <div class="term-header">
+                    <div class="term-header-left"><span class="status-dot"></span><span>Agent 0 (Debian 12) · Agent 1 (Fedora 42)</span></div>
+                    <span>Linux forensic timeline, bounded port scan, and triage collection</span>
+                </div>
+<pre><code>&gt; 0 bodyfile /etc /tmp/cli-debian-bodyfile.txt
+<span class="hl-deb">&gt; [Agent 0]: Body file created: 467 files written to /tmp/cli-debian-bodyfile.txt</span>
+
+&gt; 1 bodyfile /etc /tmp/fedora42-bodyfile.txt
+<span class="hl-fed">&gt; [Agent 1]: Body file created: 774 files written to /tmp/fedora42-bodyfile.txt</span>
+
+&gt; 0 netscan 127.0.0.1 61170 61185
+<span class="hl-deb">=== Network Scan Results for 127.0.0.1 ===</span>
+Target: 127.0.0.1 | Scanned: 16 ports | Open: 0 | Closed: 16 | Filtered: 0
+Duration: 0.00s
+
+&gt; 1 svcstats
+<span class="hl-fed">=== System Services ===</span>
+No systemd service units found.
+
+&gt; 1 triage /tmp/fedora42-triage.zip
+<span class="hl-fed">Triage complete: 5 files collected to /tmp/fedora42-triage.zip</span></code></pre>
+            </div>
+
+            <div class="shot-grid">
+                <figure class="shot-card">
+                    <img src="assets/screenshots/web-dashboard-win11-forensics.png"
+                        alt="Web dashboard displaying live Windows 11 registry output from reg_live on Agent 2">
+                    <figcaption class="shot-meta">
+                        <div class="shot-title">Web dashboard · Windows 11 live registry inspection</div>
+                        <div class="shot-sub">Forensic sidebar expanded, <code>reg_live</code> executed against <code>SOFTWARE\Microsoft\Windows NT\CurrentVersion</code> on <code>ws-01-win11</code>.</div>
+                    </figcaption>
+                </figure>
+                <figure class="shot-card">
+                    <img src="assets/screenshots/web-dashboard-linux-collected.png"
+                        alt="Web dashboard displaying bodyfile creation on Debian 12 and expanded Collected Files panel with triage ZIP archives">
+                    <figcaption class="shot-meta">
+                        <div class="shot-title">Web dashboard · Linux bodyfile and collected artifacts</div>
+                        <div class="shot-sub">Debian 12 timeline output above the expanded Collected Files table holding ZIP archives transferred from Windows 11 and Fedora 42.</div>
+                    </figcaption>
+                </figure>
+            </div>
+        </div>
+    </section>
+
+    <!-- Complete Feature Catalog -->
+    <section class="section" id="commands">
+        <div class="wrap">
+            <div class="section-head">
+                <div>
+                    <h2 class="section-title">All 44 client commands</h2>
+                    <p class="section-desc">
+                        Every command is gated by a Cargo feature in <code>multi_APIrvclient/Cargo.toml</code>. Filter by group to inspect arguments, platform scope, and native crate dependencies.
+                    </p>
+                </div>
+                <a class="btn btn-secondary btn-sm" href="features.html">Read API and deployment docs</a>
+            </div>
+
+            <div class="filter-bar">
+                <div class="filter-pills" role="group" aria-label="Filter commands by feature group">
+                    <button class="filter-btn active" data-group="all">All (44)</button>
+                    <button class="filter-btn" data-group="core">Core (18)</button>
+                    <button class="filter-btn" data-group="forensic">Forensic (13)</button>
+                    <button class="filter-btn" data-group="netscan">Netscan (1)</button>
+                    <button class="filter-btn" data-group="smb">SMB (3)</button>
+                    <button class="filter-btn" data-group="ssh">SSH (3)</button>
+                    <button class="filter-btn" data-group="win-forensics">Windows (5)</button>
+                </div>
+                <span class="filter-count" id="cmd-visible-count">44 of 44 commands</span>
+            </div>
+
+            <div class="table-wrap">
+                <table class="cmd-table">
+                    <thead>
+                        <tr>
+                            <th>Command</th>
+                            <th>Syntax</th>
+                            <th>Group</th>
+                            <th>OS scope</th>
+                            <th>What it does</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cmd-tbody">
+                        <!-- Core (18) -->
+                        <tr data-group="core"><td class="cmd-name">exec</td><td class="cmd-args">&lt;command&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Runs <code>bash -c</code> on Unix or <code>cmd /c</code> on Windows</td></tr>
+                        <tr data-group="core"><td class="cmd-name">upload</td><td class="cmd-args">&lt;remote&gt; &lt;size&gt; &lt;b64&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Decodes base64 payload and writes it to a remote path</td></tr>
+                        <tr data-group="core"><td class="cmd-name">download</td><td class="cmd-args">&lt;remote&gt; &lt;local&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Reads a remote file, returns base64 bytes, and saves locally</td></tr>
+                        <tr data-group="core"><td class="cmd-name">rm</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Deletes a file</td></tr>
+                        <tr data-group="core"><td class="cmd-name">rmdir</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Removes a directory</td></tr>
+                        <tr data-group="core"><td class="cmd-name">movefile</td><td class="cmd-args">&lt;src&gt; &lt;dest&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Moves or renames a file</td></tr>
+                        <tr data-group="core"><td class="cmd-name">movedir</td><td class="cmd-args">&lt;src&gt; &lt;dest&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Moves a directory recursively</td></tr>
+                        <tr data-group="core"><td class="cmd-name">dir</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Lists directory entries with types and sizes</td></tr>
+                        <tr data-group="core"><td class="cmd-name">mkdir</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Creates a directory</td></tr>
+                        <tr data-group="core"><td class="cmd-name">cat</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Reads and prints file contents</td></tr>
+                        <tr data-group="core"><td class="cmd-name">sysbasic</td><td class="cmd-args">none</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Reports RAM, swap, OS name, kernel version, OS version, hostname, and uptime</td></tr>
+                        <tr data-group="core"><td class="cmd-name">sysdetails</td><td class="cmd-args">none</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Reports extended CPU, disk, OS, and host details</td></tr>
+                        <tr data-group="core"><td class="cmd-name">proclist</td><td class="cmd-args">none</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Lists processes with PIDs, paths, users, and memory</td></tr>
+                        <tr data-group="core"><td class="cmd-name">proc</td><td class="cmd-args">none</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Lists running processes and PIDs</td></tr>
+                        <tr data-group="core"><td class="cmd-name">kproc</td><td class="cmd-args">&lt;pid&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Kills a process by numeric PID</td></tr>
+                        <tr data-group="core"><td class="cmd-name">pwd</td><td class="cmd-args">none</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Prints current working directory</td></tr>
+                        <tr data-group="core"><td class="cmd-name">setcwd</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Changes current working directory</td></tr>
+                        <tr data-group="core"><td class="cmd-name">env</td><td class="cmd-args">none</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Prints environment variables (can expose secrets)</td></tr>
+                        <tr data-group="core"><td class="cmd-name">features</td><td class="cmd-args">none</td><td><span class="tag">core</span></td><td>Linux, macOS, Windows</td><td>Lists commands compiled into this agent build</td></tr>
+
+                        <!-- Forensic (13) -->
+                        <tr data-group="forensic"><td class="cmd-name">forensic_info</td><td class="cmd-args">none</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Shows OS-appropriate forensic capabilities</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">svcstats</td><td class="cmd-args">none</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Lists services or systemd units and status</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">usergroup</td><td class="cmd-args">none</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Enumerates local users and group memberships</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">netstats</td><td class="cmd-args">none</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Lists network interfaces and active connections</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">netcheck</td><td class="cmd-args">&lt;host&gt; &lt;port&gt;</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Runs a single TCP connectivity probe</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">portverify</td><td class="cmd-args">&lt;host&gt; [ports]</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Checks comma-separated ports before an exercise</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">scheduled_tasks</td><td class="cmd-args">none</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Enumerates cron, systemd timers, launchd, or Task Scheduler entries</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">cronlist</td><td class="cmd-args">none</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Enumerates <code>/etc/cron*</code>, user crontabs, and systemd timers</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">bodyfile</td><td class="cmd-args">&lt;dir&gt; &lt;out_file&gt;</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Walks a directory and writes a 7-column forensic timeline body file</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">mbr_analyze</td><td class="cmd-args">&lt;device&gt;</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Inspects MBR/GPT partition structures (<code>mbr-forensic</code>)</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">reg_read</td><td class="cmd-args">&lt;hive&gt; &lt;key&gt;</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Reads an offline Windows registry hive file from any OS (<code>frnsc-hive</code>)</td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">triage</td><td class="cmd-args">[output_path]</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Collects OS triage artifacts into a ZIP and sends to server <code>collected/</code></td></tr>
+                        <tr data-group="forensic"><td class="cmd-name">collect</td><td class="cmd-args">[output_dir]</td><td><span class="tag">forensic</span></td><td>Linux, macOS, Windows</td><td>Runs full collection and uploads a ZIP to server <code>collected/</code></td></tr>
+
+                        <!-- Netscan (1) -->
+                        <tr data-group="netscan"><td class="cmd-name">netscan</td><td class="cmd-args">&lt;target&gt; &lt;start&gt; &lt;end&gt;</td><td><span class="tag">netscan</span></td><td>Linux, macOS, Windows</td><td>Bounded Tokio TCP probe (max 1,024 ports, 32 concurrent) with port-number labels</td></tr>
+
+                        <!-- SMB (3) -->
+                        <tr data-group="smb"><td class="cmd-name">connect_smb</td><td class="cmd-args">&lt;host&gt; &lt;dom\user&gt; &lt;pass&gt;</td><td><span class="tag">smb</span></td><td>Linux, macOS, Windows</td><td>Opens a persistent SMB session (<code>smolder</code>)</td></tr>
+                        <tr data-group="smb"><td class="cmd-name">remote_exec</td><td class="cmd-args">&lt;host&gt; &lt;command&gt;</td><td><span class="tag">smb</span></td><td>Linux, macOS, Windows</td><td>Executes a command over an active SMB session</td></tr>
+                        <tr data-group="smb"><td class="cmd-name">disconnect_smb</td><td class="cmd-args">&lt;host&gt;</td><td><span class="tag">smb</span></td><td>Linux, macOS, Windows</td><td>Closes a cached SMB session</td></tr>
+
+                        <!-- SSH (3) -->
+                        <tr data-group="ssh"><td class="cmd-name">connect_ssh</td><td class="cmd-args">&lt;host&gt; &lt;user&gt; &lt;pass&gt; [key]</td><td><span class="tag">ssh</span></td><td>Linux, macOS, Windows</td><td>Opens a persistent SSH session</td></tr>
+                        <tr data-group="ssh"><td class="cmd-name">remote_ssh</td><td class="cmd-args">&lt;host&gt; &lt;command&gt;</td><td><span class="tag">ssh</span></td><td>Linux, macOS, Windows</td><td>Executes a command over an active SSH session</td></tr>
+                        <tr data-group="ssh"><td class="cmd-name">disconnect_ssh</td><td class="cmd-args">&lt;host&gt;</td><td><span class="tag">ssh</span></td><td>Linux, macOS, Windows</td><td>Closes a cached SSH session</td></tr>
+
+                        <!-- Windows forensics (5) -->
+                        <tr data-group="win-forensics"><td class="cmd-name">reg_live</td><td class="cmd-args">&lt;hklm_key_path&gt;</td><td><span class="tag tag-win">win-forensics</span></td><td>Windows only</td><td>Reads live <code>HKLM</code> values and subkeys via Win32 Registry API</td></tr>
+                        <tr data-group="win-forensics"><td class="cmd-name">reg_analyze</td><td class="cmd-args">&lt;hive_path&gt;</td><td><span class="tag tag-win">win-forensics</span></td><td>Windows only</td><td>Summarizes top-level keys in an offline registry hive</td></tr>
+                        <tr data-group="win-forensics"><td class="cmd-name">amcache</td><td class="cmd-args">[hive_path]</td><td><span class="tag tag-win">win-forensics</span></td><td>Windows only</td><td>Parses <code>Amcache.hve</code>; reports live file locks and supports VSS copies</td></tr>
+                        <tr data-group="win-forensics"><td class="cmd-name">prefetch</td><td class="cmd-args">[dir_path]</td><td><span class="tag tag-win">win-forensics</span></td><td>Windows only</td><td>Lists <code>.pf</code> files in <code>C:\Windows\Prefetch</code> (<code>frnsc-prefetch</code>)</td></tr>
+                        <tr data-group="win-forensics"><td class="cmd-name">memexec</td><td class="cmd-args">&lt;base64_pe&gt;</td><td><span class="tag tag-win">win-forensics</span></td><td>Windows only</td><td>Reflectively maps and runs a PE executable directly from memory (<code>memexec</code>)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Web API, Client Builder & CLI -->
+    <section class="section" id="interfaces">
+        <div class="wrap">
+            <div class="section-head">
+                <div>
+                    <h2 class="section-title">Operator surfaces, JSON API, and custom client builder</h2>
+                    <p class="section-desc">
+                        The same <code>multi_rvserver</code> process serves embedded web pages, a JSON API authenticated by <code>X-API-Key</code>, and live WebSocket frames for multi-operator visibility.
+                    </p>
+                </div>
+            </div>
+
+            <div class="arch-layout">
+                <div class="panel">
+                    <h3>Key HTTP endpoints and WebSocket events</h3>
+                    <ul class="spec-list">
+                        <li>
+                            <span class="spec-k">GET /api/clients</span>
+                            <span class="spec-v">Returns connected agent IDs, names, and peer addresses.</span>
+                        </li>
+                        <li>
+                            <span class="spec-k">POST /api/exec</span>
+                            <span class="spec-v">Sends <code>{client_id, command, request_id}</code> and waits up to 30 seconds for agent output.</span>
+                        </li>
+                        <li>
+                            <span class="spec-k">GET /api/help</span>
+                            <span class="spec-v">Returns package version <code>0.5.0</code> and metadata for all 44 commands.</span>
+                        </li>
+                        <li>
+                            <span class="spec-k">GET /api/collected</span>
+                            <span class="spec-v">Lists uploaded <code>triage</code> and <code>collect</code> ZIPs; download via <code>/api/collected/download?file=F</code>.</span>
+                        </li>
+                        <li>
+                            <span class="spec-k">POST /api/build</span>
+                            <span class="spec-v">Compiles a custom <code>multi_rvclient</code> with selected Cargo features; poll via <code>/api/build/status</code> and download the resulting binary.</span>
+                        </li>
+                        <li>
+                            <span class="spec-k">WS /ws?key=KEY</span>
+                            <span class="spec-v">Broadcasts <code>client_connected</code>, <code>client_disconnected</code>, and <code>command_result</code> with <code>request_id</code> echo suppression.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <figure class="shot-card shot-card--tall" style="margin:0;">
+                    <img src="assets/screenshots/web-client-builder.png"
+                        alt="burritoSec Custom Client Builder at /build with Windows platform and Core, SSH, and Windows Forensics enabled">
+                    <figcaption class="shot-meta">
+                        <div class="shot-title">Custom client compiler (<code>/build</code>)</div>
+                        <div class="shot-sub">Generates and executes <code>cargo build --release --no-default-features --features ...</code> on the host running <code>multi_rvserver</code>. Compiles for the server's host architecture rather than cross-compiling.</div>
+                    </figcaption>
+                </figure>
+            </div>
+        </div>
+    </section>
+
+    <!-- Deployment & Limitations -->
+    <section class="section" id="deploy">
+        <div class="wrap">
+            <div class="section-head">
+                <div>
+                    <h2 class="section-title">Deployment options and security boundaries</h2>
+                    <p class="section-desc">
+                        Four ways to run isolated training environments, followed by the technical limits documented in <code>SECURITY.md</code>.
+                    </p>
+                </div>
+            </div>
+
+            <div class="deploy-grid">
+                <div class="panel">
+                    <h3>Docker or Podman Compose</h3>
+                    <p>One compose file starts <code>server-web</code> plus three non-root Linux agents (Debian 12, Ubuntu 24.04, Fedora minimal) with automatic reconnect. Add <code>--profile shell</code> for the terminal-only console.</p>
+                    <pre><code>export BURRITO_API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+docker compose -f demo/docker-compose.yml up -d</code></pre>
+                </div>
+                <div class="panel">
+                    <h3>Air-gapped deploy bundle</h3>
+                    <p><code>./demo/build.sh deploy</code> exports all four images into a single tar archive alongside a compose file and loader script for hosts without container registry access.</p>
+                    <p><a href="docker-demo.html">Read the Docker and Podman demo guide</a> for image build context details and glibc 2.36 baseline notes.</p>
+                </div>
+                <div class="panel">
+                    <h3>unkernel WebAssembly VM</h3>
+                    <p><code>demo/unkernel/</code> boots an <code>aarch64</code> Debian guest in WebAssembly and runs both web and CLI modes natively over guest loopback without Docker-in-Docker or host internet access.</p>
+                    <p><a href="unkernel.html">Read the unkernel runner guide</a>.</p>
+                </div>
+            </div>
+
+            <div class="limits-box">
+                <h3>Verified limitations and guardrails</h3>
+                <ul>
+                    <li><strong>Plain HTTP and non-TLS agent transport:</strong> The web API runs over HTTP and the agent link is raw TCP. Optional <code>--psk</code> and <code>--encrypt</code> add HMAC challenge-response and AES-256-GCM framing, but do not replace TLS or protect against active network attacks.</li>
+                    <li><strong>API key hashing:</strong> <code>X-API-Key</code> verification uses SHA-256 digest comparison rather than a slow password hash. Supply a high-entropy random key at runtime and never commit it.</li>
+                    <li><strong>No agent sandbox:</strong> Agents run with the OS privileges of their host account and can expose secrets via <code>env</code>, <code>sysdetails</code>, or process arguments.</li>
+                    <li><strong>Downloader fixture:</strong> <code>downloader/</code> fetches and executes payloads over plain HTTP with no signature verification. Keep it inside disposable lab networks only.</li>
+                    <li><strong>Release and licensing status:</strong> Version <code>0.5.0</code> is an unreleased MIT-licensed baseline with no Git tag yet.</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <div>
+            <ul class="footer-links">
+                <li><a href="features.html">Feature reference</a></li>
+                <li><a href="demo.html">3-client demo</a></li>
+                <li><a href="docker-demo.html">Docker demo</a></li>
+                <li><a href="unkernel.html">unkernel</a></li>
+                <li><a href="readme.html">README</a></li>
+                <li><a href="security.html">Security policy</a></li>
+                <li><a href="versioning.html">Versioning</a></li>
+                <li><a href="changelog.html">Changelog</a></li>
+            </ul>
+        </div>
+        <p class="footer-note">
+            burritoSec v0.5.0 · Rust adversary simulation and distributed automation source for isolated security labs.
+        </p>
+    </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docker and Podman demo | burritoSec</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-inner">
+        <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>burritoSec</span>
+            <span class="brand-ver">v0.5.0</span>
+        </a>
+        <nav aria-label="Primary">
+            <ul class="nav-links">
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="features.html">Feature reference</a></li>
+                <li><a href="demo.html">3-client demo</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-secondary btn-sm" href="index.html">Back to site</a>
+    </div>
+</header>
+
+<nav class="doc-nav-bar" aria-label="Documentation pages">
+    <div class="wrap">
+        <ul class="doc-nav-list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="docker-demo.html" aria-current="page">Docker demo</a></li>
+            <li><a href="unkernel.html">unkernel</a></li>
+            <li><a href="readme.html">README</a></li>
+            <li><a href="security.html">Security</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+    </div>
+</nav>
+
+<main class="doc-wrap">
+    <article class="doc-article">
+        <h1>burritoSec Docker and Podman demo</h1>
+        <p>
+            A self-contained, auto-connecting demo of burritoSec's <strong>two operator capabilities</strong>:
+        </p>
+        <ul>
+            <li><strong>Web:</strong> the HTMX dashboard (browser). Open a page and the connected agents are already listed.</li>
+            <li><strong>Shell only:</strong> the raw C2 console in a terminal (no web server at all). Drive agents from the <code>&gt;</code> prompt.</li>
+        </ul>
+        <p>
+            Both capabilities use the <strong>same</strong> <code>multi_rvserver</code> binary (<code>--mode web</code> vs <code>--mode cli</code>) and support multi-client operation. One <code>demo/docker-compose.yml</code> runs identically on host Docker or Podman and inside <a href="unkernel.html">unkernel</a>.
+        </p>
+
+        <h2>What you get</h2>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Service</th><th>Image base</th><th>Mode</th><th>What it shows</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">server-web</td><td><code>debian:bookworm-slim</code> (builder-capable)</td><td><code>web</code></td><td>Dashboard on <code>:61180</code> + agent listener on <code>:61179</code></td></tr>
+                    <tr><td class="cmd-name">agent-web-debian</td><td><code>debian:bookworm-slim</code></td><td>agent</td><td>Debian agent in the web client list</td></tr>
+                    <tr><td class="cmd-name">agent-web-ubuntu</td><td><code>ubuntu:24.04</code></td><td>agent</td><td>Ubuntu agent in the web client list</td></tr>
+                    <tr><td class="cmd-name">agent-web-fedora</td><td><code>registry.fedoraproject.org/fedora-minimal</code></td><td>agent</td><td>Minimal Fedora agent in the web client list</td></tr>
+                    <tr><td class="cmd-name">server-shell</td><td><code>debian:bookworm-slim</code></td><td><code>cli</code></td><td>Terminal console + agent listener on <code>:61279</code> (<code>--profile shell</code>)</td></tr>
+                    <tr><td class="cmd-name">agent-shell-debian</td><td><code>debian:bookworm-slim</code></td><td>agent</td><td>Debian agent on the shell stack</td></tr>
+                    <tr><td class="cmd-name">agent-shell-fedora</td><td><code>registry.fedoraproject.org/fedora-minimal</code></td><td>agent</td><td>Fedora agent on the shell stack</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Quick start (Docker or Podman)</h2>
+        <h3>1. Build the images</h3>
+<pre><code>./demo/build.sh</code></pre>
+        <p>
+            Stages a minimal build context (<code>demo/.buildctx</code>: source, manifests, and the vendored <code>frnsc-amcache</code> crate only, avoiding multi-GB <code>target/</code> directories) and builds <code>burrito-demo:debian</code>, <code>burrito-demo:ubuntu</code>, <code>burrito-demo:fedora</code>, and the builder-capable <code>burrito-demo:server</code>.
+        </p>
+
+        <h3>2. Start the web demo</h3>
+<pre><code>export BURRITO_API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+docker compose -f demo/docker-compose.yml up -d</code></pre>
+        <p>
+            Open <code>http://localhost:61180</code> and enter your runtime <code>BURRITO_API_KEY</code>. The three Linux agents are already connected. Pick one, run <code>sysbasic</code> or <code>exec whoami</code>, and watch the result stream back live over WebSocket.
+        </p>
+
+        <h3>3. Add the shell-only demo</h3>
+<pre><code>docker compose -f demo/docker-compose.yml --profile shell up -d
+docker compose -f demo/docker-compose.yml attach server-shell</code></pre>
+        <p>Detach cleanly from the console with <code>Ctrl-p</code> then <code>Ctrl-q</code> (plain <code>Ctrl-c</code> stops the container). If the prompt looks idle, press Enter.</p>
+
+        <h3>Tear down</h3>
+<pre><code>docker compose -f demo/docker-compose.yml --profile shell down
+docker compose -f demo/docker-compose.yml down
+./demo/build.sh clean</code></pre>
+
+        <h2>The shell console at a glance</h2>
+<pre><code>help                    - list every command
+clients                 - list connected agents (ID | name | address)
+exit                    - shut the server down
+
+&lt;id&gt; exec &lt;cmd&gt;         - run a shell command on agent &lt;id&gt;
+&lt;id&gt; sysbasic           - basic system info
+&lt;id&gt; proc               - list processes
+&lt;id&gt; netstats           - network interfaces + connections
+&lt;id&gt; cat &lt;path&gt;         - read a file
+&lt;id&gt; dir &lt;path&gt;         - list a directory
+&lt;id&gt; download &lt;r&gt; &lt;l&gt;   - pull a file from the agent
+&lt;id&gt; upload &lt;r&gt; &lt;l&gt;     - push a file to the agent</code></pre>
+
+        <h2>How auto-connect and glibc compatibility work</h2>
+        <ul>
+            <li><strong>Reconnect loop:</strong> <code>demo/agent-entrypoint.sh</code> retries every 2 seconds whenever <code>multi_rvclient</code> exits because the server is still starting or restarted. Never pre-probe the server port with <code>/dev/tcp</code>, because a connect-and-disconnect probe registers an empty-name client entry.</li>
+            <li><strong>glibc 2.36 baseline:</strong> Build on <code>rust:1.95-bookworm</code> (glibc 2.36) rather than default <code>rust:1.95</code> (Debian trixie, glibc 2.41) so the same binaries run on Debian 12, Ubuntu 24.04, and Fedora minimal.</li>
+        </ul>
+
+        <h2>Running inside unkernel</h2>
+        <ul>
+            <li><strong>Direct guest run (verified):</strong> <code>./demo/unkernel/prepare.sh</code> extracts the <code>aarch64</code> binaries from <code>burrito-demo:debian</code> and <code>node demo/unkernel/run.mjs</code> runs both web and CLI stacks natively inside the WASM guest. See the <a href="unkernel.html">unkernel guide</a>.</li>
+            <li><strong>unkernel-compose:</strong> Because <code>demo/docker-compose.yml</code> has no host bind-mounts, no host networking, and no <code>build:</code> sections, it runs unchanged in <code>unkernel-compose</code> once <code>BURRITO_REPO</code> points to pushed or baked images.</li>
+        </ul>
+
+        <h2>Configuration and custom client builder</h2>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">BURRITO_API_KEY</td><td>required (no default)</td><td>Generate a random runtime dashboard API key</td></tr>
+                    <tr><td class="cmd-name">BURRITO_REPO</td><td><code>burrito-demo</code></td><td>Image repository prefix; set to a registry path for unkernel-compose</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>
+            The <code>server-web</code> and <code>server-shell</code> images inherit from the Rust builder stage with <code>CLIENT_SRC_DIR=/build/multi_APIrvclient</code> and a warmed Cargo registry so the <code>/build</code> page compiles custom agents on demand. It compiles for the container's own host architecture. The tiny agent images omit the toolchain to stay small, and the offline <a href="unkernel.html">unkernel</a> guest cannot compile without a pre-built cache.
+        </p>
+    </article>
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <ul class="footer-links">
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="unkernel.html">unkernel</a></li>
+            <li><a href="security.html">Security policy</a></li>
+        </ul>
+        <p class="footer-note">burritoSec v0.5.0 documentation</p>
+    </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

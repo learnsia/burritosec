@@ -1,0 +1,153 @@
+# burritoSec - Windows Makefile
+# Build all components for Windows targets
+# Requires: Rust toolchain for Windows (MSVC or MinGW)
+
+VERSION := $(shell if exist scripts\version.py (python scripts/version.py current 2>nul) else (type VERSION))
+
+.PHONY: all clean build server client downloader api-server api-client help
+
+# Default build mode
+BUILD_MODE ?= release
+CARGO_FLAGS :=
+ifeq ($(BUILD_MODE),debug)
+	CARGO_FLAGS := 
+else
+	CARGO_FLAGS := --release
+endif
+
+# Output directories
+TARGET_DIR := target
+ifeq ($(BUILD_MODE),debug)
+	BIN_DIR := $(TARGET_DIR)/debug
+else
+	BIN_DIR := $(TARGET_DIR)/release
+endif
+
+# Binaries (with .exe extension for Windows)
+SERVER_BIN := multi_APIrvserver/$(BIN_DIR)/multi_rvserver.exe
+CLIENT_BIN := multi_APIrvclient/$(BIN_DIR)/multi_rvclient.exe
+DOWNLOADER_BIN := downloader/$(BIN_DIR)/downloader.exe
+
+all: build
+
+help:
+	@echo burritoSec - Windows Build
+	@echo.
+	@echo Targets:
+	@echo   all          - Build all components (release mode)
+	@echo   build        - Build all components
+	@echo   server       - Build multi_APIrvserver only
+	@echo   client       - Build multi_APIrvclient only
+	@echo   downloader   - Build downloader only
+	@echo   api-server   - Build multi_APIrvserver only (alias)
+	@echo   api-client   - Build multi_APIrvclient only (alias)
+	@echo   clean        - Remove build artifacts
+	@echo   clean-all    - Remove target directory entirely
+	@echo   lint         - Run cargo clippy
+	@echo   fmt          - Check formatting
+	@echo   fmt-fix      - Auto-fix formatting
+	@echo   test         - Run tests
+	@echo   strip        - Strip debug symbols from binaries
+	@echo   package      - Package binaries into zip
+	@echo   installer    - Create NSIS installer (requires makensis)
+	@echo.
+	@echo Options:
+	@echo   BUILD_MODE=debug|release  (default: release)
+
+build: server client downloader
+
+server:
+	@echo [*] Building multi_APIrvserver (Windows, $(BUILD_MODE))...
+	cargo build --locked $(CARGO_FLAGS) --manifest-path multi_APIrvserver/Cargo.toml
+	@echo [+] Server built: $(SERVER_BIN)
+
+client:
+	@echo [*] Building multi_APIrvclient (Windows, $(BUILD_MODE))...
+	cargo build --locked $(CARGO_FLAGS) --manifest-path multi_APIrvclient/Cargo.toml
+	@echo [+] Client built: $(CLIENT_BIN)
+
+downloader:
+	@echo [*] Building downloader (Windows, $(BUILD_MODE))...
+	cargo build --locked $(CARGO_FLAGS) --manifest-path downloader/Cargo.toml
+	@echo [+] Downloader built: $(DOWNLOADER_BIN)
+
+api-server: server
+api-client: client
+
+clean:
+	@echo [*] Cleaning build artifacts...
+	cargo clean --manifest-path multi_APIrvserver/Cargo.toml
+	cargo clean --manifest-path multi_APIrvclient/Cargo.toml
+	cargo clean --manifest-path downloader/Cargo.toml
+	@echo [+] Clean complete
+
+clean-all:
+	@echo [*] Removing target directory...
+	if exist $(TARGET_DIR) rmdir /s /q $(TARGET_DIR)
+	@echo [+] Target directory removed
+
+lint:
+	@echo [*] Running clippy...
+	cargo clippy --manifest-path multi_APIrvserver/Cargo.toml
+	cargo clippy --manifest-path multi_APIrvclient/Cargo.toml
+	cargo clippy --manifest-path downloader/Cargo.toml
+	@echo [+] Lint complete
+
+fmt:
+	@echo [*] Checking formatting...
+	cargo fmt --manifest-path multi_APIrvserver/Cargo.toml -- --check
+	cargo fmt --manifest-path multi_APIrvclient/Cargo.toml -- --check
+	cargo fmt --manifest-path downloader/Cargo.toml -- --check
+
+fmt-fix:
+	@echo [*] Fixing formatting...
+	cargo fmt --manifest-path multi_APIrvserver/Cargo.toml
+	cargo fmt --manifest-path multi_APIrvclient/Cargo.toml
+	cargo fmt --manifest-path downloader/Cargo.toml
+	@echo [+] Format fixed
+
+test:
+	@echo [*] Running tests...
+	cargo test --manifest-path multi_APIrvserver/Cargo.toml
+	cargo test --manifest-path multi_APIrvclient/Cargo.toml
+	cargo test --manifest-path downloader/Cargo.toml
+	@echo [+] Tests complete
+
+strip:
+	@echo [*] Stripping binaries...
+	-strip $(SERVER_BIN) 2>nul || ver > nul
+	-strip $(CLIENT_BIN) 2>nul || ver > nul
+	-strip $(DOWNLOADER_BIN) 2>nul || ver > nul
+	@echo [+] Strip complete
+
+# Cross-compile for Windows ARM64 (requires Rust target installed)
+arm64:
+	@echo [*] Building for Windows ARM64...
+	cargo build --release --target aarch64-pc-windows-msvc --manifest-path multi_APIrvserver/Cargo.toml
+	cargo build --release --target aarch64-pc-windows-msvc --manifest-path multi_APIrvclient/Cargo.toml
+	cargo build --release --target aarch64-pc-windows-msvc --manifest-path downloader/Cargo.toml
+	@echo [+] ARM64 build complete
+
+package: build
+	@echo [*] Packaging binaries...
+	if not exist dist mkdir dist
+	copy $(SERVER_BIN) dist\
+	copy $(CLIENT_BIN) dist\
+	copy $(DOWNLOADER_BIN) dist\
+	powershell -Command "Compress-Archive -Path dist\* -DestinationPath burritosec-$(VERSION)-windows-x86_64.zip -Force"
+	@echo [+] Package created: burritosec-windows-x86_64.zip
+
+# Create NSIS installer (requires makensis in PATH)
+installer: build package
+	@echo [*] Creating installer...
+	@echo NSIS script: installer.nsi
+	@echo Run: makensis installer.nsi
+	@echo [+] Installer ready to build
+
+run-server: server
+	@echo [*] Starting server...
+	$(SERVER_BIN)
+
+run-client: client
+	@echo [*] Starting client...
+	$(CLIENT_BIN)

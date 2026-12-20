@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>burritoSec - Adversary Simulation Dashboard</title>
+
+    <!--
+        burritoSec Dashboard
+
+        Left sidebar: agent selection + command categories
+        Right side: command form + output area
+        Multi-client support: send commands to multiple agents at once
+    -->
+
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+    <!-- ============================================================
+         HEADER
+         ============================================================ -->
+    <div class="header">
+        <div class="header-left">
+            <h1>burritoSec</h1>
+            <div class="header-subtitle">
+                Adversary Simulation &amp; Automation Orchestration |
+                Alternative to SaltStack for security training
+            </div>
+        </div>
+        <div class="header-controls">
+            <div class="ws-status">
+                <span id="ws-status-dot" class="ws-status-dot disconnected"></span>
+                <span id="ws-status-label">Disconnected</span>
+            </div>
+            <div class="api-key-group">
+                <label for="api-key-input">API Key:</label>
+                <input type="password" id="api-key-input" class="api-key-input"
+                    placeholder="Enter API key" autocomplete="off">
+            </div>
+            <button id="theme-toggle" class="theme-toggle">Dark</button>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MAIN LAYOUT: Sidebar + Content
+         ============================================================ -->
+    <div class="main-layout">
+
+        <!-- ============================================================
+             LEFT SIDEBAR: Agent Selection + Command Categories
+             ============================================================ -->
+        <aside class="sidebar">
+
+            <!-- Agent Selection -->
+            <div class="sidebar-section">
+                <h3 class="sidebar-heading">Connected Agents</h3>
+                <div class="agents-dropdown-container">
+                    <select id="agents-dropdown" class="agents-dropdown" size="8" multiple>
+                        <option disabled>No agents connected</option>
+                    </select>
+                    <div class="agents-pagination">
+                        <button id="agents-prev" class="pagination-btn" disabled>&laquo;</button>
+                        <span id="agents-page-info" class="page-info">1/1</span>
+                        <button id="agents-next" class="pagination-btn" disabled>&raquo;</button>
+                    </div>
+                </div>
+                <div class="agent-target-mode">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="multi-agent-mode">
+                        Send to all selected
+                    </label>
+                </div>
+            </div>
+
+            <!-- Command Categories -->
+            <nav class="sidebar-nav">
+
+                <div class="nav-category" data-category="execution">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> Execution
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('exec')" data-cmd="exec">exec</div>
+                        <div class="nav-item" onclick="selectCommand('pwd')" data-cmd="pwd">pwd</div>
+                        <div class="nav-item" onclick="selectCommand('setcwd')" data-cmd="setcwd">setcwd</div>
+                    </div>
+                </div>
+
+                <div class="nav-category" data-category="files">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> File Operations
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('cat')" data-cmd="cat">cat</div>
+                        <div class="nav-item" onclick="selectCommand('rm')" data-cmd="rm">rm</div>
+                        <div class="nav-item" onclick="selectCommand('movefile')" data-cmd="movefile">movefile</div>
+                        <div class="nav-item" onclick="selectCommand('download')" data-cmd="download">download</div>
+                        <div class="nav-item" onclick="selectCommand('upload')" data-cmd="upload">upload</div>
+                    </div>
+                </div>
+
+                <div class="nav-category" data-category="directories">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> Directory Operations
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('dir')" data-cmd="dir">dir</div>
+                        <div class="nav-item" onclick="selectCommand('mkdir')" data-cmd="mkdir">mkdir</div>
+                        <div class="nav-item" onclick="selectCommand('rmdir')" data-cmd="rmdir">rmdir</div>
+                        <div class="nav-item" onclick="selectCommand('movedir')" data-cmd="movedir">movedir</div>
+                    </div>
+                </div>
+
+                <div class="nav-category" data-category="system">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> System Information
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('sysbasic')" data-cmd="sysbasic">sysbasic</div>
+                        <div class="nav-item" onclick="selectCommand('sysdetails')" data-cmd="sysdetails">sysdetails</div>
+                        <div class="nav-item" onclick="selectCommand('env')" data-cmd="env">env</div>
+                    </div>
+                </div>
+
+                <div class="nav-category" data-category="processes">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> Process Management
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('proc')" data-cmd="proc">proc</div>
+                        <div class="nav-item" onclick="selectCommand('proclist')" data-cmd="proclist">proclist</div>
+                        <div class="nav-item" onclick="selectCommand('kproc')" data-cmd="kproc">kproc</div>
+                    </div>
+                </div>
+
+                <div class="nav-category" data-category="network">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> Network
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('netstats')" data-cmd="netstats">netstats</div>
+                        <div class="nav-item" onclick="selectCommand('netcheck')" data-cmd="netcheck">netcheck</div>
+                        <div class="nav-item" onclick="selectCommand('portverify')" data-cmd="portverify">portverify</div>
+                        <div class="nav-item" onclick="selectCommand('netscan')" data-cmd="netscan">netscan</div>
+                    </div>
+                </div>
+
+                <div class="nav-category" data-category="services">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> Services &amp; Tasks
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('svcstats')" data-cmd="svcstats">svcstats</div>
+                        <div class="nav-item" onclick="selectCommand('usergroup')" data-cmd="usergroup">usergroup</div>
+                        <div class="nav-item" onclick="selectCommand('scheduled_tasks')" data-cmd="scheduled_tasks">scheduled_tasks</div>
+                        <div class="nav-item" onclick="selectCommand('cronlist')" data-cmd="cronlist">cronlist</div>
+                    </div>
+                </div>
+
+                <div class="nav-category" data-category="forensic">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> Forensic
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('mbr_analyze')" data-cmd="mbr_analyze">mbr_analyze</div>
+                        <div class="nav-item" onclick="selectCommand('reg_read')" data-cmd="reg_read">reg_read</div>
+                        <div class="nav-item" onclick="selectCommand('reg_live')" data-cmd="reg_live">reg_live</div>
+                        <div class="nav-item" onclick="selectCommand('reg_analyze')" data-cmd="reg_analyze">reg_analyze</div>
+                        <div class="nav-item" onclick="selectCommand('amcache')" data-cmd="amcache">amcache</div>
+                        <div class="nav-item" onclick="selectCommand('prefetch')" data-cmd="prefetch">prefetch</div>
+                        <div class="nav-item" onclick="selectCommand('triage')" data-cmd="triage">triage</div>
+                        <div class="nav-item" onclick="selectCommand('collect')" data-cmd="collect">collect</div>
+                        <div class="nav-item" onclick="selectCommand('bodyfile')" data-cmd="bodyfile">bodyfile</div>
+                    </div>
+                </div>
+
+                <div class="nav-category" data-category="remote">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> Remote Execution
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('connect_smb')" data-cmd="connect_smb">connect_smb</div>
+                        <div class="nav-item" onclick="selectCommand('remote_exec')" data-cmd="remote_exec">remote_exec</div>
+                        <div class="nav-item" onclick="selectCommand('disconnect_smb')" data-cmd="disconnect_smb">disconnect_smb</div>
+                        <div class="nav-item" onclick="selectCommand('connect_ssh')" data-cmd="connect_ssh">connect_ssh</div>
+                        <div class="nav-item" onclick="selectCommand('remote_ssh')" data-cmd="remote_ssh">remote_ssh</div>
+                        <div class="nav-item" onclick="selectCommand('disconnect_ssh')" data-cmd="disconnect_ssh">disconnect_ssh</div>
+                    </div>
+                </div>
+
+                <div class="nav-category" data-category="memory">
+                    <div class="nav-category-header" onclick="toggleCategory(this)">
+                        <span class="nav-arrow">&#9656;</span> Memory Execution
+                    </div>
+                    <div class="nav-items">
+                        <div class="nav-item" onclick="selectCommand('memexec')" data-cmd="memexec">memexec</div>
+                    </div>
+                </div>
+
+            </nav>
+
+            <!-- Build Client Link -->
+            <div style="padding:12px 16px;border-top:1px solid var(--border)">
+                <a href="/build" style="display:block;padding:10px 14px;background:var(--green);color:var(--text-heading);border-radius:var(--radius);font-weight:600;font-size:0.85rem;text-align:center;text-decoration:none;transition:all 0.2s ease" onmouseover="this.style.background='var(--green-dark)'" onmouseout="this.style.background='var(--green)'">
+                    Build Custom Client
+                </a>
+            </div>
+
+        </aside>
+
+        <!-- ============================================================
+             RIGHT CONTENT: Command Form + Output
+             ============================================================ -->
+        <main class="content">
+
+            <!-- Command Form Area -->
+            <div class="card" id="command-card">
+                <h2 id="command-title">Select a command from the sidebar</h2>
+                <div id="command-form" class="command-form">
+                    <p class="empty-state">Choose a command on the left to see its options and run it.</p>
+                </div>
+                <div class="command-actions">
+                    <button id="run-cmd-btn" class="send-btn" onclick="executeSelectedCommand()" disabled>Run Command</button>
+                    <button id="save-results-btn" class="save-btn" onclick="saveResults()">Save Results</button>
+                    <button id="clear-output-btn" class="clear-btn" onclick="clearOutput()">Clear Output</button>
+                </div>
+            </div>
+
+            <!-- Output Area -->
+            <div class="card">
+                <h2>Output</h2>
+                <div id="output-area" class="output-area">
+                    <span class="empty-state">Command output will appear here...</span>
+                </div>
+            </div>
+
+            <!-- Collected Files Area -->
+            <div class="card" id="collected-card">
+                <h2 onclick="toggleCollected()" style="cursor:pointer">Collected Files <span id="collected-toggle">&#9656;</span></h2>
+                <div id="collected-area" style="display:none">
+                    <div id="collected-list" class="output-area">
+                        <span class="empty-state">No collected files yet.</span>
+                    </div>
+                    <button class="save-btn" onclick="refreshCollected()" style="margin-top:8px">Refresh</button>
+                </div>
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- ============================================================
+         JAVASCRIPT
+         ============================================================ -->
+    <script src="/app.js"></script>
+
+    <script>
+        // ============================================================
+        // Command Definitions
+        // Maps command name to its form fields and how to build the command string
+        // ============================================================
+        const COMMANDS = {
+            // Execution
+            exec:       { title: 'Execute Shell Command', fields: [{id:'cmd', label:'Command', placeholder:'whoami, ls -la, etc'}] },
+            pwd:        { title: 'Print Working Directory', fields: [] },
+            setcwd:     { title: 'Change Working Directory', fields: [{id:'path', label:'Path', placeholder:'/tmp'}] },
+
+            // File Operations
+            cat:        { title: 'Read File', fields: [{id:'path', label:'File Path', placeholder:'/etc/hostname'}] },
+            rm:         { title: 'Remove File', fields: [{id:'path', label:'File Path', placeholder:'/tmp/file.txt'}] },
+            movefile:   { title: 'Move/Rename File', fields: [{id:'from', label:'Source', placeholder:'/tmp/src.txt'}, {id:'to', label:'Destination', placeholder:'/tmp/dst.txt'}] },
+            download:   { title: 'Download File from Agent', fields: [{id:'remote', label:'Remote Path', placeholder:'/tmp/file.txt'}, {id:'local', label:'Local Save Path', placeholder:'/tmp/downloaded.txt'}] },
+            upload:     { title: 'Upload File to Agent', fields: [{id:'remote', label:'Remote Path', placeholder:'/tmp/uploaded.txt'}, {id:'local', label:'Local File Path', placeholder:'/tmp/local.txt'}] },
+
+            // Directory Operations
+            dir:        { title: 'List Directory', fields: [{id:'path', label:'Directory Path', placeholder:'/tmp'}] },
+            mkdir:      { title: 'Create Directory', fields: [{id:'path', label:'Directory Path', placeholder:'/tmp/newdir'}] },
+            rmdir:      { title: 'Remove Directory', fields: [{id:'path', label:'Directory Path', placeholder:'/tmp/olddir'}] },
+            movedir:    { title: 'Move Directory', fields: [{id:'from', label:'Source', placeholder:'/tmp/src_dir'}, {id:'to', label:'Destination', placeholder:'/tmp/dst_dir'}] },
+
+            // System Information
+            sysbasic:   { title: 'Basic System Info', fields: [] },
+            sysdetails: { title: 'Detailed System Info', fields: [] },
+            env:        { title: 'Environment Variables', fields: [] },
+
+            // Process Management
+            proc:       { title: 'List Processes', fields: [] },
+            proclist:   { title: 'Detailed Process List', fields: [] },
+            kproc:      { title: 'Kill Process', fields: [{id:'pid', label:'Process ID', placeholder:'1234'}] },
+
+            // Network
+            netstats:   { title: 'Network Statistics', fields: [] },
+            netcheck:   { title: 'Port Connectivity Check', fields: [{id:'host', label:'Host', placeholder:'192.168.1.1'}, {id:'port', label:'Port', placeholder:'22'}] },
+            portverify: { title: 'Verify Ports', fields: [{id:'host', label:'Host', placeholder:'192.168.1.1'}, {id:'ports', label:'Ports (comma-sep)', placeholder:'22,80,443', optional:true}] },
+            netscan:    { title: 'Port Scan', fields: [{id:'host', label:'Target', placeholder:'192.168.1.0/24'}, {id:'start_port', label:'Start Port', placeholder:'1'}, {id:'end_port', label:'End Port', placeholder:'1024'}] },
+
+            // Services & Tasks
+            svcstats:       { title: 'Service Statistics', fields: [] },
+            usergroup:      { title: 'Users & Groups', fields: [] },
+            scheduled_tasks:{ title: 'Scheduled Tasks', fields: [] },
+            cronlist:       { title: 'Enumerate Cron Jobs', fields: [] },
+
+            // Forensic
+            mbr_analyze: { title: 'MBR Analysis', fields: [{id:'device', label:'Device Path', placeholder:'/dev/sda'}] },
+            reg_read:    { title: 'Read Registry Hive', fields: [{id:'hive', label:'Hive Path', placeholder:'/path/to/hive'}, {id:'key', label:'Key Path', placeholder:'SOFTWARE\\Microsoft'}] },
+            reg_live:    { title: 'Read Live Registry (Windows)', fields: [{id:'key', label:'Key Path', placeholder:'HKLM\\SOFTWARE'}] },
+            reg_analyze: { title: 'Analyze Registry Hive', fields: [{id:'hive', label:'Hive Path', placeholder:'/path/to/hive'}] },
+            amcache:     { title: 'Parse Amcache (Windows)', fields: [{id:'path', label:'Path', placeholder:'C:\\Windows\\AppCompat\\Programs\\Amcache.hve', optional:true}] },
+            prefetch:    { title: 'List Prefetch Files (Windows)', fields: [{id:'dir', label:'Directory', placeholder:'C:\\Windows\\Prefetch', optional:true}] },
+            triage:      { title: 'Forensic Triage', fields: [{id:'path', label:'Output Path', placeholder:'/tmp/triage.zip', optional:true}] },
+            collect:     { title: 'Full Collection', fields: [{id:'path', label:'Output Dir', placeholder:'/tmp/collect', optional:true}] },
+            bodyfile:    { title: 'Create Body File (Timeline)', fields: [{id:'directory', label:'Directory', placeholder:'/home'}, {id:'output', label:'Output File', placeholder:'/tmp/bodyfile.txt'}] },
+
+            // Remote Execution
+            connect_smb:    { title: 'Connect SMB', fields: [{id:'host', label:'Host', placeholder:'192.168.1.100'}, {id:'domain_user', label:'Domain\\User', placeholder:'WORKGROUP\\admin'}, {id:'password', label:'Password', placeholder:'password'}] },
+            remote_exec:    { title: 'Remote Exec (SMB)', fields: [{id:'host', label:'Host', placeholder:'192.168.1.100'}, {id:'cmd', label:'Command', placeholder:'whoami'}] },
+            disconnect_smb: { title: 'Disconnect SMB', fields: [{id:'host', label:'Host', placeholder:'192.168.1.100'}] },
+            connect_ssh:    { title: 'Connect SSH', fields: [{id:'host', label:'Host', placeholder:'192.168.1.100'}, {id:'user', label:'User', placeholder:'root'}, {id:'password', label:'Password', placeholder:'password', type:'password'}, {id:'key', label:'Key Path', placeholder:'/root/.ssh/id_rsa', optional:true}] },
+            remote_ssh:     { title: 'Remote Exec (SSH)', fields: [{id:'host', label:'Host', placeholder:'192.168.1.100'}, {id:'cmd', label:'Command', placeholder:'whoami'}] },
+            disconnect_ssh: { title: 'Disconnect SSH', fields: [{id:'host', label:'Host', placeholder:'192.168.1.100'}] },
+
+            // Memory
+            memexec: { title: 'Memory Execute (Windows)', fields: [{id:'b64', label:'Base64 PE', placeholder:'base64-encoded executable'}] },
+        };
+
+        let currentCommand = null;
+
+        /**
+         * Toggles a sidebar category open/closed.
+         */
+        function toggleCategory(headerEl) {
+            const category = headerEl.parentElement;
+            category.classList.toggle('open');
+        }
+
+        /**
+         * Selects a command and shows its form on the right side.
+         */
+        function selectCommand(cmdName) {
+            currentCommand = cmdName;
+            const def = COMMANDS[cmdName];
+            if (!def) return;
+
+            // Highlight active nav item
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            const navItem = document.querySelector(`.nav-item[data-cmd="${cmdName}"]`);
+            if (navItem) {
+                navItem.classList.add('active');
+                navItem.closest('.nav-category').classList.add('open');
+            }
+
+            // Update title
+            document.getElementById('command-title').textContent = def.title;
+
+            // Build form
+            const form = document.getElementById('command-form');
+            let html = '';
+            for (const field of def.fields) {
+                const inputType = field.type || 'text';
+                const isFile = field.id === 'local' && (currentCommand === 'upload' || currentCommand === 'download');
+                html += `
+                    <div class="form-group">
+                        <label for="field-${field.id}">${field.label}${field.optional ? ' (optional)' : ''}:</label>
+                        <div class="input-row">
+                            <input type="${inputType}" id="field-${field.id}" class="input-field"
+                                placeholder="${field.placeholder || ''}"
+                                data-cmd-field="${field.id}">
+                            ${isFile ? `<button type="button" class="browse-btn" onclick="browseFile('field-${field.id}')">Browse</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+            if (def.fields.length === 0) {
+                html = '<p class="form-note">This command takes no arguments.</p>';
+            }
+            form.innerHTML = html;
+
+            // Enable run button
+            document.getElementById('run-cmd-btn').disabled = false;
+        }
+
+        /**
+         * Builds the command string from the form fields.
+         */
+        function buildCommandString() {
+            if (!currentCommand) return '';
+            const def = COMMANDS[currentCommand];
+            let parts = [currentCommand];
+            for (const field of def.fields) {
+                const input = document.getElementById(`field-${field.id}`);
+                if (input && input.value.trim()) {
+                    parts.push(input.value.trim());
+                }
+            }
+            return parts.join(' ');
+        }
+
+        /**
+         * Gets the selected agent IDs from the persistent selection Set.
+         */
+        function getSelectedAgentIds() {
+            const multiMode = document.getElementById('multi-agent-mode').checked;
+
+            if (multiMode) {
+                return Array.from(selectedAgentIds);
+            } else {
+                // Single mode: return only the first selected agent
+                const first = selectedAgentIds.values().next().value;
+                return first !== undefined ? [first] : [];
+            }
+        }
+
+        /**
+         * Executes the selected command on the selected agent(s).
+         */
+        function executeSelectedCommand() {
+            const cmdStr = buildCommandString();
+            if (!cmdStr) {
+                showToast('No command to execute', 'error');
+                return;
+            }
+
+            const agentIds = getSelectedAgentIds();
+            if (agentIds.length === 0) {
+                showToast('Please select at least one agent', 'error');
+                return;
+            }
+
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                showToast('Please enter an API key', 'error');
+                return;
+            }
+
+            const outputEl = document.getElementById('output-area');
+            outputEl.innerHTML = `<span class="spinner"></span> Sending to ${agentIds.length} agent(s)...`;
+
+            // Send to each selected agent. Each request gets a unique
+            // request_id; the server echoes it back in its WebSocket
+            // "command_result" broadcast so app.js can skip the echo
+            // (the result is already rendered below from the HTTP response).
+            const promises = agentIds.map(id => {
+                const requestId = 'req-' + Date.now() + '-' +
+                    Math.random().toString(36).slice(2, 10);
+                registerRequestId(requestId);
+                return fetch('/api/exec', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-API-Key': apiKey
+                    },
+                    body: JSON.stringify({
+                        client_id: id,
+                        command: cmdStr,
+                        request_id: requestId
+                    })
+                })
+                .then(r => r.json())
+                .then(data => ({ id, result: data }))
+                .catch(err => ({ id, error: err.message }))
+            });
+
+            Promise.all(promises).then(results => {
+                let html = '';
+                for (const r of results) {
+                    html += `<div class="output-block">`;
+                    html += `<div class="output-block-header">Agent ${r.id}</div>`;
+                    if (r.error) {
+                        html += `<div class="output-error">Error: ${escapeHtml(r.error)}</div>`;
+                    } else if (r.result && r.result.result) {
+                        html += `<pre class="output-pre">${escapeHtml(r.result.result)}</pre>`;
+                    } else if (r.result && !r.result.success) {
+                        html += `<div class="output-error">Failed: ${escapeHtml(r.result.error || 'unknown error')}</div>`;
+                    } else {
+                        html += `<div class="output-note">Command executed (no output)</div>`;
+                    }
+                    html += `</div>`;
+                }
+                outputEl.innerHTML = html;
+            });
+        }
+
+        /**
+         * Clears the output area.
+         */
+        function clearOutput() {
+            document.getElementById('output-area').innerHTML =
+                '<span class="empty-state">Command output will appear here...</span>';
+        }
+
+        /**
+         * Opens a file browser dialog for the given input field.
+         * Note: In a browser, this shows a prompt for the path since
+         * direct filesystem access isn't possible. In production,
+         * this would use a server-side file browser API.
+         */
+        function browseFile(inputId) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const path = prompt('Enter file path:', input.value || '/tmp/');
+            if (path !== null) {
+                input.value = path;
+            }
+        }
+
+        /**
+         * Saves the current output to a file on the server.
+         * Creates a timestamped file with agent name and command.
+         */
+        function saveResults() {
+            const outputEl = document.getElementById('output-area');
+            if (!outputEl) return;
+
+            const text = outputEl.innerText || outputEl.textContent;
+            if (!text || text.includes('Command output will appear here')) {
+                showToast('No results to save', 'error');
+                return;
+            }
+
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                showToast('Please enter an API key', 'error');
+                return;
+            }
+
+            // Get agent names for the filename
+            const agentIds = getSelectedAgentIds();
+            const agentNames = agentIds.map(id => {
+                const agent = agentsList.find(a => a.id === id);
+                return agent ? agent.agent_name : `agent-${id}`;
+            });
+
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            const cmdName = currentCommand || 'output';
+            const agentStr = agentNames.length > 0 ? agentNames.join('_') : 'all';
+            const filename = `${agentStr}_${cmdName}_${timestamp}.txt`;
+
+            // Send to server to save
+            fetch('/api/save-output', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-API-Key': apiKey
+                },
+                body: JSON.stringify({
+                    filename: filename,
+                    content: text,
+                    agent_ids: agentIds,
+                    command: cmdName
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(`Saved to ${data.path}`, 'success');
+                } else {
+                    showToast('Failed to save: ' + (data.error || 'unknown'), 'error');
+                }
+            })
+            .catch(err => {
+                showToast('Save failed: ' + err.message, 'error');
+            });
+        }
+
+        // ============================================================
+        // Page Initialization
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', function() {
+            loadTheme();
+            loadApiKey();
+            connectWebSocket();
+
+            const themeBtn = document.getElementById('theme-toggle');
+            if (themeBtn) {
+                themeBtn.addEventListener('click', toggleTheme);
+                const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                themeBtn.textContent = isDark ? '\u2600\uFE0F Light' : '\uD83C\uDF19 Dark';
+            }
+
+            const apiKeyInput = document.getElementById('api-key-input');
+            if (apiKeyInput) {
+                apiKeyInput.addEventListener('change', saveApiKey);
+            }
+
+            // Pagination buttons
+            const prevBtn = document.getElementById('agents-prev');
+            const nextBtn = document.getElementById('agents-next');
+            if (prevBtn) prevBtn.addEventListener('click', agentsPrevPage);
+            if (nextBtn) nextBtn.addEventListener('click', agentsNextPage);
+
+            // Track agent selection changes in the persistent Set (skip during re-renders)
+            const dropdown = document.getElementById('agents-dropdown');
+            if (dropdown) {
+                dropdown.addEventListener('change', function() {
+                    if (isRenderingDropdown) return;
+                    for (const opt of this.options) {
+                        const id = parseInt(opt.value);
+                        if (isNaN(id)) continue;
+                        if (opt.selected) {
+                            selectedAgentIds.add(id);
+                        } else {
+                            selectedAgentIds.delete(id);
+                        }
+                    }
+                });
+            }
+
+            refreshClientList();
+            setInterval(refreshClientList, 5000);
+        });
+
+        // ============================================================
+        // Collected Files Browser
+        // ============================================================
+        function toggleCollected() {
+            const area = document.getElementById('collected-area');
+            const toggle = document.getElementById('collected-toggle');
+            if (area.style.display === 'none') {
+                area.style.display = 'block';
+                toggle.innerHTML = '&#9662;';
+                refreshCollected();
+            } else {
+                area.style.display = 'none';
+                toggle.innerHTML = '&#9656;';
+            }
+        }
+
+        function refreshCollected() {
+            const apiKey = getApiKey();
+            if (!apiKey) return;
+            fetch('/api/collected', {
+                headers: { 'X-API-Key': apiKey }
+            })
+            .then(r => r.json())
+            .then(data => {
+                const list = document.getElementById('collected-list');
+                if (!data.files || data.files.length === 0) {
+                    list.innerHTML = '<span class="empty-state">No collected files yet. Run triage or collect to generate artifacts.</span>';
+                    return;
+                }
+                let html = '<table style="width:100%;border-collapse:collapse;font-size:0.9em">';
+                html += '<tr style="border-bottom:1px solid var(--border)"><th style="text-align:left;padding:6px">File</th><th style="text-align:right;padding:6px">Size</th><th style="padding:6px"></th></tr>';
+                for (const f of data.files) {
+                    const size = f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : (f.size / 1024).toFixed(1) + ' KB';
+                    html += `<tr style="border-bottom:1px solid var(--border)">`;
+                    html += `<td style="padding:6px;word-break:break-all">${f.name}</td>`;
+                    html += `<td style="text-align:right;padding:6px;white-space:nowrap">${size}</td>`;
+                    html += `<td style="text-align:right;padding:6px"><a href="/api/collected/download?file=${encodeURIComponent(f.name)}" style="color:var(--accent);text-decoration:none" download>Download</a></td>`;
+                    html += `</tr>`;
+                }
+                html += '</table>';
+                list.innerHTML = html;
+            })
+            .catch(err => {
+                document.getElementById('collected-list').innerHTML = '<span class="empty-state">Failed to load: ' + err.message + '</span>';
+            });
+        }
+    </script>
+</body>
+</html>

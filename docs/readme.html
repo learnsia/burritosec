@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>README | burritoSec</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-inner">
+        <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>burritoSec</span>
+            <span class="brand-ver">v0.5.0</span>
+        </a>
+        <nav aria-label="Primary">
+            <ul class="nav-links">
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="features.html">Feature reference</a></li>
+                <li><a href="demo.html">3-client demo</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-secondary btn-sm" href="index.html">Back to site</a>
+    </div>
+</header>
+
+<nav class="doc-nav-bar" aria-label="Documentation pages">
+    <div class="wrap">
+        <ul class="doc-nav-list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="docker-demo.html">Docker demo</a></li>
+            <li><a href="unkernel.html">unkernel</a></li>
+            <li><a href="readme.html" aria-current="page">README</a></li>
+            <li><a href="security.html">Security</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+    </div>
+</nav>
+
+<main class="doc-wrap">
+    <article class="doc-article">
+        <h1>burritoSec</h1>
+        <p>
+            Rust tooling for authorized adversary simulation and distributed automation in isolated security-training labs. The full stack pairs a command server with agents that execute commands and transfer files over TCP.
+        </p>
+        <blockquote>
+            <p>
+                <strong>Lab-only research source.</strong> These are powerful C2 and orchestration tools, not a hardened production deployment. Read <a href="security.html">Security policy</a> before running them. Only test systems you own or have explicit authorization to use.
+            </p>
+            <p>
+                <strong>Distribution status:</strong> <code>0.5.0</code> is the first unified, unreleased development baseline, licensed under the <strong>MIT License</strong>. Report security issues privately as described in the <a href="security.html">Security policy</a>. Vendored dependency licenses apply only to their respective upstream crates.
+            </p>
+        </blockquote>
+
+        <h2>Quick demo (Docker or Podman Compose)</h2>
+        <p>
+            The turnkey stack starts the web server and three automatically connecting Linux agents on separate, non-host networks. Use a generated API key, not an example value from the repository:
+        </p>
+<pre><code>export BURRITO_API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+docker compose -f demo/docker-compose.yml up -d</code></pre>
+        <p>
+            Open <code>http://localhost:61180</code> and enter your <code>BURRITO_API_KEY</code> value. The client list should show the three agents. To also run the shell-only profile:
+        </p>
+<pre><code>docker compose -f demo/docker-compose.yml --profile shell up -d
+docker compose -f demo/docker-compose.yml attach server-shell</code></pre>
+        <p>
+            Set the key in your shell or an ignored <code>demo/.env</code>; never commit it. See the <a href="docker-demo.html">Docker demo guide</a> for Podman, image builds, <a href="unkernel.html">unkernel</a>, and teardown.
+        </p>
+
+        <h2>Build from source</h2>
+        <p>
+            Use rustup with the repository-pinned toolchain in <code>rust-toolchain.toml</code> (currently Rust 1.95.0). On macOS where Homebrew also provides Rust, put rustup's shims first or use <code>./scripts/cargo.sh</code> in place of <code>cargo</code>; the helper selects matching Cargo, rustc, and rustdoc paths without changing global defaults. The components are separate Cargo projects, not a workspace. Keep their lockfiles.
+        </p>
+<pre><code>cargo build --locked --manifest-path multi_APIrvserver/Cargo.toml
+cargo build --locked --manifest-path multi_APIrvclient/Cargo.toml
+cargo build --locked --manifest-path crypto_utils/Cargo.toml
+# Optional lab-only downloader (downloads and executes an HTTP payload):
+cargo build --locked --manifest-path downloader/Cargo.toml</code></pre>
+        <p>
+            On macOS and Linux the server and client executables are named <code>multi_rvserver</code> and <code>multi_rvclient</code>, despite their source-directory names. Windows builds use the corresponding <code>.exe</code> extension. <code>make</code> dispatches to the platform Makefiles.
+        </p>
+        <p>To exercise the client build groups without compiling all optional crates:</p>
+<pre><code>cargo build --locked --no-default-features --features core --manifest-path multi_APIrvclient/Cargo.toml
+cargo build --locked --no-default-features --features 'core,forensic,ssh' --manifest-path multi_APIrvclient/Cargo.toml</code></pre>
+
+        <h2>Run the local web lab</h2>
+        <p>
+            Generate a high-entropy runtime API key and a pre-shared key. Bind to loopback for this single-host exercise. The examples below leave both keys in your shell; do not paste their values into shared logs or command listings.
+        </p>
+<pre><code>export API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export BURRITO_PSK="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+
+./multi_APIrvserver/target/debug/multi_rvserver \
+  -i 127.0.0.1 --port 61179 -m web -s local-lab --webport 61180 \
+  --api-key "$API_KEY" --psk "$BURRITO_PSK" --encrypt</code></pre>
+        <p>In another terminal with the same variables exported:</p>
+<pre><code>./multi_APIrvclient/target/debug/multi_rvclient \
+  -i 127.0.0.1 --port 61179 --agent local-agent --psk "$BURRITO_PSK" --encrypt</code></pre>
+        <p>
+            Open <code>http://localhost:61180</code> and enter <code>API_KEY</code>. Select the agent and run <code>pwd</code> or <code>sysbasic</code>. <code>--encrypt</code> protects messages with AES-GCM; the optional PSK challenge/response is not a substitute for a complete authenticated TLS deployment. The transport also supports the older unauthenticated and unencrypted mode for historical compatibility. <strong>Do not expose either mode to an untrusted network.</strong> Agent and HTTP listeners share the requested <code>-i</code> address in the current server implementation; these examples keep both on loopback.
+        </p>
+        <p>
+            <code>--version</code> reports the version embedded from Cargo, not a hand-maintained CLI string. <code>/api/help</code> also includes a <code>version</code> field (API-key authenticated).
+        </p>
+
+        <h2>The core commands</h2>
+        <p>Commands are text framed by a trailing null byte (<code>\0</code>) over TCP. One command is dispatched to an agent at a time.</p>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">exec</td><td>Run a shell command (<code>bash</code> on Unix, <code>cmd</code> on Windows)</td></tr>
+                    <tr><td class="cmd-name">pwd</td><td>Print the current working directory</td></tr>
+                    <tr><td class="cmd-name">setcwd</td><td>Change working directory</td></tr>
+                    <tr><td class="cmd-name">cat</td><td>Read a file</td></tr>
+                    <tr><td class="cmd-name">rm</td><td>Remove a file</td></tr>
+                    <tr><td class="cmd-name">dir</td><td>List directory contents</td></tr>
+                    <tr><td class="cmd-name">mkdir</td><td>Create a directory</td></tr>
+                    <tr><td class="cmd-name">rmdir</td><td>Remove a directory</td></tr>
+                    <tr><td class="cmd-name">movefile</td><td>Move or rename a file</td></tr>
+                    <tr><td class="cmd-name">movedir</td><td>Move a directory recursively</td></tr>
+                    <tr><td class="cmd-name">sysbasic</td><td>Basic system information</td></tr>
+                    <tr><td class="cmd-name">sysdetails</td><td>More detailed system information</td></tr>
+                    <tr><td class="cmd-name">proclist</td><td>Detailed process list with paths, users, and memory</td></tr>
+                    <tr><td class="cmd-name">proc</td><td>List processes</td></tr>
+                    <tr><td class="cmd-name">kproc</td><td>Kill a process</td></tr>
+                    <tr><td class="cmd-name">env</td><td>Show environment variables (may expose secrets)</td></tr>
+                    <tr><td class="cmd-name">features</td><td>List commands compiled into the agent binary</td></tr>
+                    <tr><td class="cmd-name">upload / download</td><td>Transfer files, including base64 upload content</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>
+            The full client has additional, feature-gated forensic, network-scanning, and remote-execution commands (see <a href="features.html">the complete 44-command reference</a>). These are for controlled labs only. The downloader is a persistence/dropper research fixture; it is not a safe self-update mechanism.
+        </p>
+
+        <h2>How the code fits together</h2>
+<pre><code>Browser / HTTP API ──&gt; multi_APIrvserver ──TCP (\0 framed)──&gt; multi_APIrvclient
+                              │
+                              └── shared client/pending-request state</code></pre>
+        <ul>
+            <li><code>multi_APIrvserver/src/main.rs</code> is the HTTP, WebSocket, and agent listener. Per-client reader threads deliver results to pending synchronous API requests. Static dashboard files are embedded at compile time with <code>include_str!</code>.</li>
+            <li><code>multi_APIrvclient/src/commands/</code> contains the core and optional command implementations.</li>
+            <li><code>crypto_utils/</code> contains challenge/HMAC and authenticated message encryption helpers; its presence does not establish a secure deployment by itself.</li>
+            <li><code>downloader/</code> is an optional HTTP-download and execute lab fixture.</li>
+            <li><code>demo/</code> contains portable container and <a href="unkernel.html">unkernel</a> demonstrations.</li>
+        </ul>
+
+        <h3>A beginner's guide to the protocol</h3>
+        <p>
+            The listener accepts an agent connection and spawns a thread to read its responses. An agent identifies itself, then the operator sends a command. The server saves a channel sender under a pending request, sends the command, and waits for the channel receiver with a timeout. When the agent replies, the reader thread sends the result through that channel. The browser also receives a WebSocket event so multiple operators can see live activity.
+        </p>
+        <p>
+            <code>Arc&lt;Mutex&lt;...&gt;&gt;</code> shares mutable state between threads; a mutex allows one thread to modify the protected value at a time. Keep locks short, and never hold one while waiting for network traffic or a command result.
+        </p>
+
+        <h2>Validation</h2>
+<pre><code>cargo test --locked --manifest-path multi_APIrvserver/Cargo.toml
+cargo test --locked --manifest-path multi_APIrvclient/Cargo.toml
+cargo test --locked --manifest-path crypto_utils/Cargo.toml
+cargo test --locked --manifest-path downloader/Cargo.toml</code></pre>
+
+        <h2>AI assistance</h2>
+        <p>
+            Xiaomi Mimo was used to help when I got stuck with Rust syntax and to perform security tests. Also, I used Claude to perform a third-party 'ai security' test. :)
+        </p>
+
+        <h2>Version</h2>
+        <ul>
+            <li><a href="security.html">Security policy</a>: Intended use, transport limitations, deployment guardrails, and reporting status.</li>
+            <li><a href="changelog.html">Changelog</a>: Release notes and known limitations.</li>
+            <li><code>VERSION</code>: Project-wide SemVer baseline (<code>0.5.0</code>, unreleased).</li>
+        </ul>
+        <p>
+            License: <strong>MIT</strong> (<code>LICENSE</code>). Vendored dependencies retain their own upstream licenses.
+        </p>
+    </article>
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <ul class="footer-links">
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="features.html">Feature reference</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="security.html">Security policy</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+        <p class="footer-note">burritoSec v0.5.0 documentation</p>
+    </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

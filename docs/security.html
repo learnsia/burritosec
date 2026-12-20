@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security policy | burritoSec</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-inner">
+        <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>burritoSec</span>
+            <span class="brand-ver">v0.5.0</span>
+        </a>
+        <nav aria-label="Primary">
+            <ul class="nav-links">
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="features.html">Feature reference</a></li>
+                <li><a href="demo.html">3-client demo</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-secondary btn-sm" href="index.html">Back to site</a>
+    </div>
+</header>
+
+<nav class="doc-nav-bar" aria-label="Documentation pages">
+    <div class="wrap">
+        <ul class="doc-nav-list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="docker-demo.html">Docker demo</a></li>
+            <li><a href="unkernel.html">unkernel</a></li>
+            <li><a href="readme.html">README</a></li>
+            <li><a href="security.html" aria-current="page">Security</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+    </div>
+</nav>
+
+<main class="doc-wrap">
+    <article class="doc-article">
+        <h1>Security policy</h1>
+
+        <h2>Intended use</h2>
+        <p>
+            burritoSec is for authorized education and adversary simulation in disposable, isolated lab environments. Agents execute commands and transfer files. Treat the server, its API key, and its evidence as sensitive. Do not deploy this research source on untrusted networks, against unauthorized targets, or with production or student secrets. No production security claim is made.
+        </p>
+
+        <h2>Current limitations</h2>
+        <ul>
+            <li>The TCP agent protocol is not an authenticated TLS transport. Optional pre-shared-key challenge-response and AES-GCM message encryption are not a complete authenticated deployment model. Perform a dedicated security review and add an authenticated transport (such as mTLS) before any networked release.</li>
+            <li>The HTTP dashboard/API uses plain HTTP. Use loopback or an authenticated private lab or SSH tunnel; add a maintained TLS or reverse-proxy layer before wider exposure. API-key possession grants powerful agent capabilities.</li>
+            <li>API-key authentication uses a simple SHA-256 comparison, not a password hash with a work factor. Generate a high-entropy random key and keep it private.</li>
+            <li>PSKs and some command features appear in process arguments or tool output. Do not run system-information or environment dumps on hosts containing secrets. Do not share raw session logs, captures, or collected files.</li>
+            <li>Agents have no OS sandbox. Run them in disposable containers or VMs with only the access the exercise needs. Container isolation alone is not a security boundary for a hostile workload.</li>
+            <li>The downloader uses HTTP and executes a downloaded local payload. It is a lab fixture, not a verified-update mechanism or a hardened auto-update agent.</li>
+        </ul>
+
+        <h2>Deployment guardrails</h2>
+        <p>
+            Bind to loopback when a network is unnecessary. Use an SSH tunnel for remote lab access. Bind the agent listener to a private lab interface and restrict inbound connections with host or network firewall rules. Use an ephemeral random API key (<code>secrets.token_hex(32)</code>), supply it at runtime, and never commit it.
+        </p>
+        <p>
+            Use non-root container users, <code>no-new-privileges</code>, dropped capabilities, and read-only filesystems where supported. Review the lab and Windows tests carefully: some explicitly alter Defender and firewall settings; only run those inside an isolated, recoverable, authorized VM.
+        </p>
+        <p>
+            Keep captured session logs, credentials, and lab evidence out of version control. If a secret is exposed, revoke or rotate it; deleting its latest copy does not remove it from Git history.
+        </p>
+
+        <h2>Dependency and source checks</h2>
+        <p>
+            Build and test with <code>--locked</code>, review dependency advisories, and run a secret scan before each release. A clean secret scan is not a security audit and does not inspect compiled binary dependencies.
+        </p>
+
+        <h2>Reporting</h2>
+        <p>
+            Report security vulnerabilities privately by email at <strong>thedunston@gmail.com</strong>. Do not post exploitable details or credentials in a public issue. Include the affected version, authorized reproduction steps, impact, and a redacted suggested fix.
+        </p>
+    </article>
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <ul class="footer-links">
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="features.html">Feature reference</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+        <p class="footer-note">burritoSec v0.5.0 documentation</p>
+    </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

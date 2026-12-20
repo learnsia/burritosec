@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feature reference | burritoSec</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-inner">
+        <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>burritoSec</span>
+            <span class="brand-ver">v0.5.0</span>
+        </a>
+        <nav aria-label="Primary">
+            <ul class="nav-links">
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="index.html#commands">Command catalog</a></li>
+                <li><a href="demo.html">3-client demo</a></li>
+                <li><a href="security.html">Security policy</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-secondary btn-sm" href="index.html">Back to site</a>
+    </div>
+</header>
+
+<nav class="doc-nav-bar" aria-label="Documentation pages">
+    <div class="wrap">
+        <ul class="doc-nav-list">
+            <li><a href="features.html" aria-current="page">Features</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="docker-demo.html">Docker demo</a></li>
+            <li><a href="unkernel.html">unkernel</a></li>
+            <li><a href="readme.html">README</a></li>
+            <li><a href="security.html">Security</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+    </div>
+</nav>
+
+<main class="doc-wrap">
+    <article class="doc-article">
+        <h1>burritoSec feature reference</h1>
+        <p>
+            <code>burritoSec</code> (v0.5.0, unreleased development baseline) is a Rust adversary simulation and distributed automation framework for isolated security training labs. One server binary (<code>multi_rvserver</code>) accepts TCP connections from distributed agents (<code>multi_rvclient</code>) and exposes both an embedded web dashboard with a JSON HTTP API and a terminal-only console.
+        </p>
+        <blockquote>
+            <p>
+                Read <a href="security.html">Security policy</a> before running any component. The tool executes shell commands, transfers files, inspects registries and hives, and runs Windows binaries in memory. Run it only on isolated lab systems you own or have written authorization to test.
+            </p>
+        </blockquote>
+
+        <nav class="doc-toc" aria-label="On this page">
+            <a href="#components">1. Maintained components</a>
+            <a href="#server">2. Server interfaces</a>
+            <a href="#crypto">3. Cryptography</a>
+            <a href="#commands">4. Command catalog</a>
+            <a href="#downloader">5. Downloader fixture</a>
+            <a href="#deployment">6. Deployment modes</a>
+            <a href="#boundaries">7. Current boundaries</a>
+        </nav>
+
+        <h2 id="components">1. Maintained components</h2>
+        <p>
+            The repository is not a Cargo workspace. Four Cargo packages share one project-wide <code>VERSION</code> (<code>0.5.0</code>) and pin Rust <code>1.95.0</code> via <code>rust-toolchain.toml</code>:
+        </p>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead>
+                    <tr><th>Directory</th><th>Binary name</th><th>Role</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td class="cmd-name">multi_APIrvserver/</td><td class="cmd-name">multi_rvserver</td><td>Multi-client TCP listener, embedded HTMX web dashboard, WebSocket feed, JSON HTTP API, <code>/build</code> client compiler, and <code>&gt;</code> CLI console</td></tr>
+                    <tr><td class="cmd-name">multi_APIrvclient/</td><td class="cmd-name">multi_rvclient</td><td>Feature-gated agent binary with 44 commands across Linux, macOS, and Windows</td></tr>
+                    <tr><td class="cmd-name">crypto_utils/</td><td>library crate</td><td>Optional HMAC-SHA256 challenge-response helpers and AES-256-GCM message encryption</td></tr>
+                    <tr><td class="cmd-name">downloader/</td><td class="cmd-name">downloader</td><td>Optional lab persistence fixture that polls an HTTP URL for a payload and runs it locally</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 id="server">2. Server interfaces (<code>multi_rvserver</code>)</h2>
+        <p>Both operator interfaces live in the same binary and share the same TCP agent protocol, session logger, and client state.</p>
+
+        <h3>Command-line flags</h3>
+<pre><code>multi_rvserver -i &lt;IP&gt; --port &lt;AGENT_PORT&gt; -m &lt;web|cli&gt; -s &lt;SESSION&gt; \
+  [--webport &lt;HTTP_PORT&gt;] --api-key &lt;KEY&gt; [--psk &lt;SHARED_KEY&gt; --encrypt] [--version]</code></pre>
+
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead>
+                    <tr><th>Flag</th><th>Required</th><th>Default</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td class="cmd-name">-i, --address</td><td>yes</td><td>none</td><td>Bind address for both the TCP agent listener and (in <code>web</code> mode) the HTTP listener. Use <code>127.0.0.1</code> on a single host.</td></tr>
+                    <tr><td class="cmd-name">--port</td><td>yes</td><td>61179</td><td>TCP listener port where <code>multi_rvclient</code> agents connect.</td></tr>
+                    <tr><td class="cmd-name">-m, --mode</td><td>yes</td><td>web</td><td><code>web</code> starts the embedded HTTP dashboard and API; <code>cli</code> starts the terminal console only with no HTTP listener.</td></tr>
+                    <tr><td class="cmd-name">-s, --session</td><td>yes</td><td>none</td><td>Session label written to the server log file.</td></tr>
+                    <tr><td class="cmd-name">-w, --webport</td><td>no</td><td>61180</td><td>HTTP dashboard and JSON API port (<code>web</code> mode only).</td></tr>
+                    <tr><td class="cmd-name">--api-key</td><td>yes</td><td>none</td><td>Runtime API key checked on HTTP routes and the <code>/ws</code> handshake. Hashed in memory with SHA-256. Generate a random 64-hex value at runtime.</td></tr>
+                    <tr><td class="cmd-name">--psk</td><td>no</td><td>none</td><td>Pre-shared key for HMAC-SHA256 challenge-response during agent connect.</td></tr>
+                    <tr><td class="cmd-name">--encrypt</td><td>no</td><td>off</td><td>Enables AES-256-GCM encryption on TCP messages. Requires <code>--psk</code>.</td></tr>
+                    <tr><td class="cmd-name">--version</td><td>no</td><td>none</td><td>Prints the Cargo package version (<code>0.5.0</code>).</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Built-in CLI console (<code>--mode cli</code> and web server stdin)</h3>
+        <p>When stdin is interactive, both modes accept server commands at the <code>&gt;</code> prompt. When stdin hits EOF (such as inside a detached container), the server disables stdin polling while continuing to serve.</p>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Console input</th><th>Effect</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">clients</td><td>Prints <code>ID | Agent Name | Address</code> for every connected agent</td></tr>
+                    <tr><td class="cmd-name">help</td><td>Prints the full operator command list</td></tr>
+                    <tr><td class="cmd-name">exit</td><td>Stops the server process</td></tr>
+                    <tr><td class="cmd-name">&lt;id&gt; &lt;command&gt; [args...]</td><td>Sends one command to agent <code>&lt;id&gt;</code> and prints its response</td></tr>
+                    <tr><td class="cmd-name">&lt;id&gt; upload &lt;remote&gt; &lt;local&gt;</td><td>Reads <code>&lt;local&gt;</code> on the server, base64-encodes it, and sends it to the agent</td></tr>
+                    <tr><td class="cmd-name">&lt;id&gt; download &lt;remote&gt; &lt;local&gt;</td><td>Pulls <code>&lt;remote&gt;</code> from agent <code>&lt;id&gt;</code> and saves it to <code>&lt;local&gt;</code> on the server</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Web dashboard (<code>/</code>) and client builder (<code>/build</code>)</h3>
+        <p>Static assets (<code>index.html</code>, <code>style.css</code>, <code>app.js</code>, <code>build.html</code>, <code>build.js</code>) are compiled directly into <code>multi_rvserver</code> with <code>include_str!</code>.</p>
+        <ul>
+            <li><strong>Authentication:</strong> Every <code>/api/*</code> route and <code>/ws?key=&lt;API_KEY&gt;</code> checks the <code>X-API-Key</code> header (or WebSocket query parameter) against the runtime key. Missing or wrong keys return HTTP <code>401</code>.</li>
+            <li><strong>Multi-agent selection:</strong> The left sidebar lists connected agents in pages of 10. Checking <strong>Send to all selected</strong> sends the chosen command to every highlighted agent in parallel and renders one output block per agent.</li>
+            <li><strong>Live updates:</strong> A dedicated thread per browser owns the WebSocket and drains an outbound channel with a 200ms read timeout so broadcasting never blocks on a slow client.</li>
+            <li><strong>Deduplication:</strong> Each dashboard execution includes a unique <code>request_id</code> echoed in <code>command_result</code> frames so the originating tab skips its own echo while other open tabs receive live updates.</li>
+            <li><strong>Theme switch:</strong> Light pastel palette by default; dark ink palette toggles via the header button and persists in <code>localStorage</code>.</li>
+            <li><strong>Collected files panel:</strong> Toggles a live table backed by <code>/api/collected</code> with download links to <code>/api/collected/download?file=&lt;name&gt;</code>.</li>
+        </ul>
+
+        <h3>HTTP JSON API and WebSocket events</h3>
+        <p>All <code>/api/*</code> endpoints require the <code>X-API-Key</code> header. Query values are percent-decoded before forwarding to an agent.</p>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Method and route</th><th>Parameters / JSON body</th><th>Returns</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">GET /api/clients</td><td>none</td><td><code>{"success": true, "clients": [{"id", "agent_name", "address"}]}</code></td></tr>
+                    <tr><td class="cmd-name">POST /api/exec</td><td><code>{"client_id": N, "command": "...", "request_id": "..."}</code></td><td><code>{"success": true, "result": "..."}</code> or error JSON (30s sync timeout)</td></tr>
+                    <tr><td class="cmd-name">GET /api/help</td><td>none</td><td>Project <code>version</code> plus array of all 44 command objects</td></tr>
+                    <tr><td class="cmd-name">POST /api/save-output</td><td><code>{"filename", "content", "agent_ids", "command"}</code></td><td>Writes timestamped file under <code>output/</code></td></tr>
+                    <tr><td class="cmd-name">GET /api/collected</td><td>none</td><td>Lists files saved under <code>collected/</code> (<code>name</code>, <code>size</code>, <code>modified</code>)</td></tr>
+                    <tr><td class="cmd-name">GET /api/collected/download?file=F</td><td><code>file</code> (filename only)</td><td>Downloads file as attachment; rejects path traversal (<code>400</code>) or missing files (<code>404</code>)</td></tr>
+                    <tr><td class="cmd-name">POST /api/build</td><td><code>{"platform", "profile", "features": [...]}</code></td><td>Starts background Cargo build of <code>multi_APIrvclient</code> and returns <code>build_id</code></td></tr>
+                    <tr><td class="cmd-name">GET /api/build/status?id=ID</td><td><code>id</code></td><td>Returns build state (<code>running</code>, <code>success</code>, <code>failed</code>), compiler log, and output binary name</td></tr>
+                    <tr><td class="cmd-name">GET /api/build/download?id=ID</td><td><code>id</code></td><td>Streams compiled custom client binary</td></tr>
+                    <tr><td class="cmd-name">GET /api/&lt;cmd&gt;?id=N&amp;...</td><td><code>id=N</code> plus command query params</td><td>Direct convenience dispatch (<code>sysinfo</code>, <code>sysdetails</code>, <code>processes</code>, <code>kill</code>, <code>files</code>, <code>file</code>, <code>env</code>, <code>pwd</code>, <code>mkdir</code>, <code>rmdir</code>, <code>rm</code>, <code>setcwd</code>, <code>movefile</code>, <code>movedir</code>)</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p>WebSocket JSON frames broadcast on <code>/ws</code>:</p>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Event <code>type</code></th><th>Payload fields</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">client_connected</td><td><code>client: {id, agent_name, address}</code></td></tr>
+                    <tr><td class="cmd-name">client_disconnected</td><td><code>client_id</code></td></tr>
+                    <tr><td class="cmd-name">command_result</td><td><code>client_id</code>, <code>command</code>, <code>request_id</code> (string or <code>null</code>), <code>result</code></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Custom client builder (<code>/build</code>)</h3>
+        <p>The <code>/build</code> page lets an operator pick a target label (<code>linux</code>, <code>windows</code>, <code>macos</code>), build profile (<code>release</code> or <code>debug</code>), and individual Cargo features, then runs <code>cargo build --locked --no-default-features --features &lt;list&gt;</code> inside <code>multi_APIrvclient</code>.</p>
+        <ul>
+            <li><strong>Source lookup:</strong> Checks <code>CLIENT_SRC_DIR</code> first, then walks up to six levels from the working directory and from the server executable path looking for <code>multi_APIrvclient/Cargo.toml</code>.</li>
+            <li><strong>Binary naming:</strong> Renames the built executable to <code>multi_rvclient_&lt;platform&gt;_&lt;features&gt;</code> and serves it via <code>/api/build/download</code>.</li>
+            <li><strong>Host architecture caveat:</strong> The <code>platform</code> field is a filename label, not a cross-compiler target flag. Cargo compiles for the host running <code>multi_rvserver</code>. The <a href="docker-demo.html">Docker demo server</a> carries a warmed Rust builder toolchain and compiles on demand; the offline <a href="unkernel.html">unkernel</a> WebAssembly guest has no Cargo toolchain and returns an error message if a build is requested.</li>
+        </ul>
+
+        <h2 id="crypto">3. Security and cryptography (<code>crypto_utils</code>)</h2>
+        <ul>
+            <li><strong>Challenge-response (<code>--psk</code>):</strong> On TCP connect, the server sends a random 32-byte hex challenge terminated by <code>\0</code>, reads the agent's <code>HMAC-SHA256(psk, challenge)</code> reply, and disconnects on mismatch.</li>
+            <li><strong>Message encryption (<code>--psk</code> + <code>--encrypt</code>):</strong> Both sides derive a 32-byte key via <code>SHA256(psk || "burritosec-encryption-v1")</code>. Each TCP frame is encrypted with <code>AES-256-GCM</code> using a fresh 12-byte random nonce and framed as <code>base64(nonce || ciphertext || tag)</code>.</li>
+            <li><strong>Honest limits</strong> (from <a href="security.html">Security policy</a>):
+                <ul>
+                    <li>The TCP agent protocol does not negotiate TLS. Optional PSK and AES-GCM do not authenticate endpoints against active man-in-the-middle attacks or provide forward secrecy.</li>
+                    <li>The HTTP dashboard and API run over plain HTTP. Keep listeners on loopback or an isolated lab network behind an SSH tunnel or authenticated reverse proxy.</li>
+                    <li>API-key verification uses a single SHA-256 digest comparison, not a slow password hash.</li>
+                    <li><code>env</code>, <code>sysdetails</code>, and <code>--psk</code> process arguments can expose host secrets. Never run agents on hosts holding production credentials.</li>
+                    <li>Agents run with no OS sandbox.</li>
+                </ul>
+            </li>
+        </ul>
+
+        <h2 id="commands">4. Complete command catalog (44 commands)</h2>
+        <p>Commands are Cargo feature-gated in <code>multi_APIrvclient/Cargo.toml</code>. The default build enables all six groups. Specialized builds can pass <code>--no-default-features --features &lt;group&gt;</code> to omit unused crates and keep agent size small.</p>
+
+        <h3>Core group (<code>core</code>, 18 commands)</h3>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Command</th><th>Arguments</th><th>Feature flag</th><th>Behavior</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">exec</td><td class="cmd-args">&lt;command&gt;</td><td><span class="tag">exec</span></td><td>Runs <code>bash -c &lt;command&gt;</code> on Unix or <code>cmd /c &lt;command&gt;</code> on Windows</td></tr>
+                    <tr><td class="cmd-name">upload</td><td class="cmd-args">&lt;remote_path&gt; &lt;size&gt; &lt;b64&gt;</td><td><span class="tag">upload</span></td><td>Decodes base64 bytes and writes them to <code>&lt;remote_path&gt;</code></td></tr>
+                    <tr><td class="cmd-name">download</td><td class="cmd-args">&lt;remote_path&gt; &lt;local_path&gt;</td><td><span class="tag">download</span></td><td>Reads <code>&lt;remote_path&gt;</code>, returns base64 bytes, and saves to <code>&lt;local_path&gt;</code></td></tr>
+                    <tr><td class="cmd-name">rm</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">rm</span></td><td>Deletes a file</td></tr>
+                    <tr><td class="cmd-name">rmdir</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">rmdir</span></td><td>Deletes a directory</td></tr>
+                    <tr><td class="cmd-name">movefile</td><td class="cmd-args">&lt;source&gt; &lt;dest&gt;</td><td><span class="tag">movefile</span></td><td>Moves or renames a file</td></tr>
+                    <tr><td class="cmd-name">movedir</td><td class="cmd-args">&lt;source&gt; &lt;dest&gt;</td><td><span class="tag">movedir</span></td><td>Moves a directory recursively</td></tr>
+                    <tr><td class="cmd-name">dir</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">dir</span></td><td>Lists entries in a directory with sizes and types</td></tr>
+                    <tr><td class="cmd-name">mkdir</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">mkdir</span></td><td>Creates a directory</td></tr>
+                    <tr><td class="cmd-name">cat</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">cat</span></td><td>Reads and returns UTF-8 file contents</td></tr>
+                    <tr><td class="cmd-name">sysbasic</td><td class="cmd-args">none</td><td><span class="tag">sysbasic</span></td><td>Reports RAM, swap, OS name, kernel version, OS version, hostname, and uptime</td></tr>
+                    <tr><td class="cmd-name">sysdetails</td><td class="cmd-args">none</td><td><span class="tag">sysdetails</span></td><td>Reports extended CPU, disk, memory, OS, and host details</td></tr>
+                    <tr><td class="cmd-name">proc</td><td class="cmd-args">none</td><td><span class="tag">proc</span></td><td>Lists running processes and PIDs</td></tr>
+                    <tr><td class="cmd-name">kproc</td><td class="cmd-args">&lt;pid&gt;</td><td><span class="tag">kproc</span></td><td>Terminates the process with numeric <code>&lt;pid&gt;</code></td></tr>
+                    <tr><td class="cmd-name">pwd</td><td class="cmd-args">none</td><td><span class="tag">pwd</span></td><td>Prints current working directory</td></tr>
+                    <tr><td class="cmd-name">setcwd</td><td class="cmd-args">&lt;path&gt;</td><td><span class="tag">setcwd</span></td><td>Updates agent working directory</td></tr>
+                    <tr><td class="cmd-name">env</td><td class="cmd-args">none</td><td><span class="tag">env</span></td><td>Dumps process environment variables (can expose secrets)</td></tr>
+                    <tr><td class="cmd-name">features</td><td class="cmd-args">none</td><td><span class="tag">features</span></td><td>Lists commands compiled into this agent binary</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Forensic group (<code>forensic</code>, 14 commands)</h3>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Command</th><th>Arguments</th><th>Feature flag</th><th>Extra crate</th><th>Behavior</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">forensic_info</td><td class="cmd-args">none</td><td><span class="tag">forensic_info</span></td><td>none</td><td>Prints OS-aware summary of supported forensic commands</td></tr>
+                    <tr><td class="cmd-name">proclist</td><td class="cmd-args">none</td><td><span class="tag">proclist</span></td><td>none</td><td>Lists processes with PIDs, paths, users, and memory usage</td></tr>
+                    <tr><td class="cmd-name">svcstats</td><td class="cmd-args">none</td><td><span class="tag">svcstats</span></td><td>none</td><td>Lists services or systemd units with status and paths</td></tr>
+                    <tr><td class="cmd-name">usergroup</td><td class="cmd-args">none</td><td><span class="tag">usergroup</span></td><td>none</td><td>Enumerates local user accounts and group memberships</td></tr>
+                    <tr><td class="cmd-name">netstats</td><td class="cmd-args">none</td><td><span class="tag">netstats</span></td><td>none</td><td>Lists network interfaces and active TCP/UDP connections</td></tr>
+                    <tr><td class="cmd-name">netcheck</td><td class="cmd-args">&lt;host&gt; &lt;port&gt;</td><td><span class="tag">netcheck</span></td><td>none</td><td>Runs a single TCP connect probe against <code>&lt;host&gt;:&lt;port&gt;</code></td></tr>
+                    <tr><td class="cmd-name">portverify</td><td class="cmd-args">&lt;host&gt; [ports_csv]</td><td><span class="tag">portverify</span></td><td>none</td><td>Checks a comma-separated list of ports before an exercise starts</td></tr>
+                    <tr><td class="cmd-name">scheduled_tasks</td><td class="cmd-args">none</td><td><span class="tag">scheduled_tasks</span></td><td>none</td><td>Enumerates cron, systemd timers, launchd jobs, or Windows Task Scheduler tasks</td></tr>
+                    <tr><td class="cmd-name">cronlist</td><td class="cmd-args">none</td><td><span class="tag">cronlist</span></td><td>none</td><td>Enumerates <code>/etc/cron*</code>, user crontabs, and systemd timers</td></tr>
+                    <tr><td class="cmd-name">bodyfile</td><td class="cmd-args">&lt;dir&gt; &lt;out&gt;</td><td><span class="tag">bodyfile</span></td><td>none</td><td>Walks a directory and writes a 7-column forensic timeline body file</td></tr>
+                    <tr><td class="cmd-name">mbr_analyze</td><td class="cmd-args">&lt;device&gt;</td><td><span class="tag">mbr_analyze</span></td><td><code>mbr-forensic</code></td><td>Inspects a raw disk image or block device for MBR/GPT partition layout</td></tr>
+                    <tr><td class="cmd-name">reg_read</td><td class="cmd-args">&lt;hive&gt; &lt;key&gt;</td><td><span class="tag">reg_read</span></td><td><code>forensic-rs</code>, <code>frnsc-hive</code></td><td>Reads a key from an offline Windows registry hive file from any OS</td></tr>
+                    <tr><td class="cmd-name">triage</td><td class="cmd-args">[output_path]</td><td><span class="tag">triage</span></td><td><code>zip</code></td><td>Collects OS triage artifacts into a ZIP archive and transfers it to server <code>collected/</code></td></tr>
+                    <tr><td class="cmd-name">collect</td><td class="cmd-args">[output_dir]</td><td><span class="tag">collect</span></td><td><code>zip</code></td><td>Runs full artifact collection and uploads a ZIP archive to server <code>collected/</code></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Network scanning (<code>netscan</code>, 1 command)</h3>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Command</th><th>Arguments</th><th>Extra crate</th><th>Behavior</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">netscan</td><td class="cmd-args">&lt;target&gt; &lt;start_port&gt; &lt;end_port&gt;</td><td><code>tokio</code></td><td>Bounded native TCP port scan (up to 32 concurrent probes, maximum 1,024 ports per command) with port-number service labels.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Lateral movement: SMB and SSH (6 commands)</h3>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Command</th><th>Arguments</th><th>Group</th><th>Extra crate</th><th>Behavior</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">connect_smb</td><td class="cmd-args">&lt;host&gt; &lt;dom\user&gt; &lt;pass&gt;</td><td><span class="tag">smb</span></td><td><code>smolder</code>, <code>tokio</code></td><td>Opens and caches a persistent SMB session</td></tr>
+                    <tr><td class="cmd-name">remote_exec</td><td class="cmd-args">&lt;host&gt; &lt;command&gt;</td><td><span class="tag">smb</span></td><td>none</td><td>Executes a command over an open SMB session</td></tr>
+                    <tr><td class="cmd-name">disconnect_smb</td><td class="cmd-args">&lt;host&gt;</td><td><span class="tag">smb</span></td><td>none</td><td>Closes the cached SMB session</td></tr>
+                    <tr><td class="cmd-name">connect_ssh</td><td class="cmd-args">&lt;host&gt; &lt;user&gt; &lt;pass&gt; [key]</td><td><span class="tag">ssh</span></td><td>none</td><td>Opens a persistent SSH session</td></tr>
+                    <tr><td class="cmd-name">remote_ssh</td><td class="cmd-args">&lt;host&gt; &lt;command&gt;</td><td><span class="tag">ssh</span></td><td>none</td><td>Runs a command over the open SSH session</td></tr>
+                    <tr><td class="cmd-name">disconnect_ssh</td><td class="cmd-args">&lt;host&gt;</td><td><span class="tag">ssh</span></td><td>none</td><td>Closes the cached SSH session</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Windows forensics group (<code>win-forensics</code>, 5 commands, Windows target only)</h3>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Command</th><th>Arguments</th><th>Extra crate</th><th>Behavior</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">reg_live</td><td class="cmd-args">&lt;key_path&gt; (relative to HKLM)</td><td><code>forensic-rs</code>, <code>frnsc-liveregistry-rs</code></td><td>Opens a live <code>HKLM</code> key, enumerates typed values, and lists subkeys</td></tr>
+                    <tr><td class="cmd-name">reg_analyze</td><td class="cmd-args">&lt;hive_path&gt;</td><td><code>forensic-rs</code>, <code>frnsc-hive</code></td><td>Parses an offline hive file and prints top-level keys and root value count</td></tr>
+                    <tr><td class="cmd-name">amcache</td><td class="cmd-args">[hive_path]</td><td><code>forensic-rs</code>, <code>frnsc-hive</code>, <code>frnsc-amcache</code></td><td>Parses <code>Amcache.hve</code>; reports live file locks (<code>os error 32</code>) and directs the operator to pass a VSS copy path</td></tr>
+                    <tr><td class="cmd-name">prefetch</td><td class="cmd-args">[dir_path]</td><td><code>frnsc-prefetch</code></td><td>Lists <code>.pf</code> files in <code>C:\Windows\Prefetch</code> (or supplied directory)</td></tr>
+                    <tr><td class="cmd-name">memexec</td><td class="cmd-args">&lt;base64_pe&gt;</td><td><code>memexec</code></td><td>Reflectively maps and executes a Windows PE image directly from memory without dropping it to disk</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 id="downloader">5. Downloader lab fixture (<code>downloader/</code>)</h2>
+        <p><code>downloader</code> is a small Tokio binary used to demonstrate HTTP staging and process-watchdog behavior in isolated training labs:</p>
+<pre><code>cargo build --locked --release --manifest-path downloader/Cargo.toml
+./downloader/target/release/downloader -a 127.0.0.1 -p 61180 -n rox -d /tmp -i 5</code></pre>
+        <ul>
+            <li><strong>Flags:</strong> <code>-a</code> / <code>--address</code> (default <code>127.0.0.1</code>), <code>-p</code> / <code>--port</code> (default <code>61180</code>), <code>-n</code> / <code>--payload-name</code> (default <code>rox</code>), <code>-d</code> / <code>--payload-dir</code> (default <code>/tmp</code>), <code>-i</code> / <code>--interval</code> in seconds (default <code>5</code>).</li>
+            <li><strong>Behavior:</strong> Polls the server port, downloads the payload over plain HTTP if missing, sets mode <code>0755</code> on Unix, and launches it if not already running.</li>
+            <li><strong>Limitation:</strong> Plain HTTP download with no signature verification. Treat it strictly as a lab fixture.</li>
+        </ul>
+
+        <h2 id="deployment">6. Deployment modes</h2>
+        <ol>
+            <li><strong>Local native lab:</strong> Run <code>multi_rvserver</code> and one or more <code>multi_rvclient</code> processes on loopback (<code>127.0.0.1</code>).</li>
+            <li><strong>Docker or Podman Compose</strong> (<a href="docker-demo.html">Docker demo guide</a>): Default profile starts <code>server-web</code> plus three auto-connecting Linux agents on separate small distros (<code>debian:bookworm-slim</code>, <code>ubuntu:24.04</code>, <code>registry.fedoraproject.org/fedora-minimal</code>), all running as non-root UID/GID <code>65532</code> with <code>no-new-privileges</code> and dropped capabilities. Add <code>--profile shell</code> for <code>server-shell</code> (<code>--mode cli</code>, port <code>61279</code>).</li>
+            <li><strong>Air-gapped web deploy bundle</strong> (<code>./demo/build.sh deploy</code>): Exports all four images into <code>demo/deploy/burrito-demo-images.tar</code> alongside a standalone <code>docker-compose.yml</code> and <code>deploy.sh</code> for hosts with no container registry access.</li>
+            <li><strong>Browser WebAssembly Linux VM</strong> (<a href="unkernel.html">unkernel guide</a>): Runs both <code>--mode web</code> and <code>--mode cli</code> natively inside an <code>aarch64</code> Debian <code>unkernel</code> WASM guest over guest loopback with no Docker-in-Docker.</li>
+        </ol>
+
+        <h2 id="boundaries">7. Current project boundaries</h2>
+        <ul>
+            <li>Version <code>0.5.0</code> is an unreleased development baseline with no Git tag yet (see <a href="versioning.html">Versioning</a> and <a href="changelog.html">Changelog</a>).</li>
+            <li>Project-wide license is <strong>MIT</strong> (root <code>LICENSE</code>); vendored dependencies keep their own upstream licenses.</li>
+            <li>Report security issues privately at <strong>thedunston@gmail.com</strong> (see <a href="security.html">Security policy</a>).</li>
+        </ul>
+    </article>
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <ul class="footer-links">
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="security.html">Security policy</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+        <p class="footer-note">burritoSec v0.5.0 documentation</p>
+    </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

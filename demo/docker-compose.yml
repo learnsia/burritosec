@@ -1,0 +1,143 @@
+# demo/docker-compose.yml - burritoSec demo stack.
+#
+# Runs the SAME way on host Docker/Podman AND inside unkernel-compose (the
+# browser VM) - it is a plain docker-compose.yml with no host-specific mounts.
+#
+# Two capabilities, one file:
+#   * web   (default)   : multi_rvserver --mode web  -> web dashboard + agents
+#   * shell (--profile shell) : multi_rvserver --mode cli -> terminal-only C2
+#
+# Quick start (web dashboard is the "first thing you see"):
+#   docker compose up -d                  # web server + 3 auto-connecting agents
+#   open http://localhost:61180           # enter API key: YOUR_RUNTIME_BURRITO_API_KEY
+#
+#   docker compose --profile shell up -d  # ALSO add the shell-only server + 2 agents
+#   docker compose attach server-shell    # drive it from the `>` console
+#
+# Every agent uses demo/agent-entrypoint.sh: it waits for the server, connects
+# on its own, and reconnects if the link ever drops. So the client list is
+# populated the moment the stack is up - no manual steps.
+#
+# Images default to the locally built `burrito-demo:<tag>` (see demo/build.sh).
+# For unkernel (which pulls from a registry), set BURRITO_REPO to the pushed
+# image path, e.g.  BURRITO_REPO=ghcr.io/you/burrito-demo
+
+name: burritosec
+
+# Shared settings for every service below.
+x-agent: &agent
+  restart: unless-stopped
+  user: "65532:65532"
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  entrypoint: ["/app/agent-entrypoint.sh"]
+  networks: [burrito]
+
+services:
+  # ================================================================
+  # WEB capability - the HTMX dashboard (default profile)
+  # ================================================================
+
+  # multi_rvserver in --mode web: agent listener on 61179 + dashboard on 61180.
+  server-web:
+    image: ${BURRITO_REPO:-burrito-demo}:server
+    command:
+      - multi_rvserver
+      - -i
+      - "0.0.0.0"
+      - --port
+      - "61179"
+      - --webport
+      - "61180"
+      - -m
+      - web
+      - -s
+      - webdemo
+      - --api-key
+      - ${BURRITO_API_KEY:?Set BURRITO_API_KEY before running compose}
+    ports:
+      - "127.0.0.1:61180:61180"   # web dashboard - open this in a browser
+      - "127.0.0.1:61179:61179"   # agent listener (optional: external agents can join)
+    # Keep a TTY open so you can ALSO `docker compose attach server-web`
+    # and use the built-in shell console alongside the dashboard.
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    networks: [burrito]
+
+  # Three agents on three small distros so the multi-client list shows three
+  # clearly different machines. The server tags each name with OS + hostname.
+  agent-web-debian:
+    <<: *agent
+    image: ${BURRITO_REPO:-burrito-demo}:debian
+    environment:
+      SERVER_HOST: server-web
+      SERVER_PORT: "61179"
+      AGENT_NAME: web-debian
+
+  agent-web-ubuntu:
+    <<: *agent
+    image: ${BURRITO_REPO:-burrito-demo}:ubuntu
+    environment:
+      SERVER_HOST: server-web
+      SERVER_PORT: "61179"
+      AGENT_NAME: web-ubuntu
+
+  agent-web-fedora:
+    <<: *agent
+    image: ${BURRITO_REPO:-burrito-demo}:fedora
+    environment:
+      SERVER_HOST: server-web
+      SERVER_PORT: "61179"
+      AGENT_NAME: web-fedora
+
+  # ================================================================
+  # SHELL capability - terminal-only C2 (opt-in: --profile shell)
+  # ================================================================
+
+  # multi_rvserver in --mode cli: NO web server, just the `>` console + agents.
+  server-shell:
+    image: ${BURRITO_REPO:-burrito-demo}:server
+    command:
+      - multi_rvserver
+      - -i
+      - "0.0.0.0"
+      - --port
+      - "61279"
+      - -m
+      - cli
+      - -s
+      - shelldemo
+      - --api-key
+      - ${BURRITO_API_KEY:?Set BURRITO_API_KEY before running compose}
+    ports:
+      - "127.0.0.1:61279:61279"   # agent listener
+    # The whole point here is the shell console - keep stdin + TTY so
+    # `docker compose attach server-shell` drops you at the `>` prompt.
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    profiles: [shell]
+    networks: [burrito]
+
+  agent-shell-debian:
+    <<: *agent
+    image: ${BURRITO_REPO:-burrito-demo}:debian
+    environment:
+      SERVER_HOST: server-shell
+      SERVER_PORT: "61279"
+      AGENT_NAME: shell-debian
+    profiles: [shell]
+
+  agent-shell-fedora:
+    <<: *agent
+    image: ${BURRITO_REPO:-burrito-demo}:fedora
+    environment:
+      SERVER_HOST: server-shell
+      SERVER_PORT: "61279"
+      AGENT_NAME: shell-fedora
+    profiles: [shell]
+
+networks:
+  burrito:
+    driver: bridge

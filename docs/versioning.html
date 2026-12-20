@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Versioning and source publication | burritoSec</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-inner">
+        <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>burritoSec</span>
+            <span class="brand-ver">v0.5.0</span>
+        </a>
+        <nav aria-label="Primary">
+            <ul class="nav-links">
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="features.html">Feature reference</a></li>
+                <li><a href="changelog.html">Changelog</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-secondary btn-sm" href="index.html">Back to site</a>
+    </div>
+</header>
+
+<nav class="doc-nav-bar" aria-label="Documentation pages">
+    <div class="wrap">
+        <ul class="doc-nav-list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="docker-demo.html">Docker demo</a></li>
+            <li><a href="unkernel.html">unkernel</a></li>
+            <li><a href="readme.html">README</a></li>
+            <li><a href="security.html">Security</a></li>
+            <li><a href="versioning.html" aria-current="page">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+    </div>
+</nav>
+
+<main class="doc-wrap">
+    <article class="doc-article">
+        <h1>burritoSec versioning and GitHub source publication</h1>
+
+        <h2>The single version to change</h2>
+        <p>
+            <code>VERSION</code> is the project-wide version. The maintained Cargo projects (<code>multi_APIrvserver</code>, <code>multi_APIrvclient</code>, <code>crypto_utils</code>, <code>downloader</code>) use the same version. Vendored dependencies keep their upstream versions; the private Git branch and the C2 handshake are not project versions.
+        </p>
+        <p>
+            <code>0.5.0</code> is the initial <strong>unreleased development baseline</strong>, based on the highest existing crate version. There are no existing release tags at this baseline. This consolidation does not assert that earlier private versions were formally released. Do not reset the project to a lower version.
+        </p>
+
+        <h2>How versions advance</h2>
+        <p>Use Semantic Versioning with a <code>v</code> prefix on Git tags:</p>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Change</th><th>Example</th></tr></thead>
+                <tbody>
+                    <tr><td>Backward-compatible fixes or documentation-only patch</td><td><code>0.5.0</code> to <code>0.5.1</code></td></tr>
+                    <tr><td>New compatible features before 1.0</td><td><code>0.5.0</code> to <code>0.6.0</code></td></tr>
+                    <tr><td>Incompatible behavior, configuration, or wire change before 1.0</td><td>Increment the minor version</td></tr>
+                    <tr><td>Incompatible change at or after 1.0</td><td><code>1.x.y</code> to <code>2.0.0</code></td></tr>
+                    <tr><td>Ready for stable compatibility commitments</td><td>Promote <code>0.x.y</code> to <code>1.0.0</code> deliberately</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>
+            Git history is the build identifier; this is not per-commit automatic versioning. Source release tags are immutable and identify the exact commit. Build metadata (<code>+...</code>) is intentionally not accepted by the version script.
+        </p>
+
+        <h2>Every change and pull request</h2>
+        <ul>
+            <li>Add user-visible notes under <a href="changelog.html">Changelog</a>'s <code>## [Unreleased]</code>.</li>
+            <li>Include breaking changes and migration steps; do not silently reset the version. Protocol compatibility still requires an explicit review.</li>
+            <li>Ordinary development commits do <strong>not</strong> need a new Cargo version or tag.</li>
+            <li>Keep all four Cargo manifests, lockfiles, and <code>VERSION</code> aligned to the same SemVer value.</li>
+        </ul>
+
+        <h2>Preparing a release</h2>
+        <ol>
+            <li>Add all release notes under Unreleased, including limitations and migration steps. Choose the next SemVer version; never reuse or move a tag.</li>
+            <li>Update the dated section in <a href="changelog.html">Changelog</a> and synchronize the four Cargo manifests and lockfiles:
+<pre><code>cargo metadata --format-version 1 --manifest-path multi_APIrvserver/Cargo.toml
+cargo metadata --format-version 1 --manifest-path multi_APIrvclient/Cargo.toml
+cargo metadata --format-version 1 --manifest-path crypto_utils/Cargo.toml
+cargo metadata --format-version 1 --manifest-path downloader/Cargo.toml</code></pre></li>
+            <li>Review the diff, run tests with <code>cargo test --locked</code>, and commit.</li>
+            <li>Commit the release and create an annotated tag: <code>git tag -s vX.Y.Z -m 'burritoSec X.Y.Z'</code> when Git signing is configured, or <code>git tag -a vX.Y.Z -m 'burritoSec X.Y.Z'</code> otherwise.</li>
+            <li>Push the release commit and tag when ready.</li>
+        </ol>
+
+        <h2>Repository layout</h2>
+        <p>
+            The repository contains the client and server Rust crates (<code>multi_APIrvserver</code>, <code>multi_APIrvclient</code>, <code>crypto_utils</code>, <code>downloader</code>), embedded web dashboard assets (<code>multi_APIrvserver/static/</code>), the static documentation site (<code>docs/</code>), Docker and unkernel demo build files (<code>demo/</code>), and the cross-platform Makefiles (<code>Makefile</code>, <code>Makefile.linux</code>, <code>Makefile.mac</code>, <code>Makefile.windows</code>).
+        </p>
+        <p>
+            Licensed under <strong>MIT</strong> (root <code>LICENSE</code>); vendored dependencies keep their upstream licenses. Security reports go to <strong>thedunston@gmail.com</strong> (see <a href="security.html">Security policy</a>).
+        </p>
+
+        <h2>Recorded release status</h2>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Version</th><th>State</th><th>Source tag</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">0.5.0</td><td>Initial unified baseline; no release created</td><td>none</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </article>
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <ul class="footer-links">
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+            <li><a href="security.html">Security policy</a></li>
+        </ul>
+        <p class="footer-note">burritoSec v0.5.0 documentation</p>
+    </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

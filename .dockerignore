@@ -1,0 +1,27 @@
+# Safety exclusions for a direct docker/podman build context.
+**/.git
+**/.env
+**/.env.*
+!**/.env.example
+**/.mimocode
+**/.rtk
+**/.codegraph
+**/target
+**/node_modules
+**/__pycache__
+**/.venv
+**/.buildctx
+**/deploy
+**/dist
+**/output
+**/collected
+**/test-results
+**/playwright-report
+**/*.log
+**/*.exe
+**/*.pyc
+**/*.pem
+**/*.key
+**/*.p12
+**/*.hve
+**/*.hive

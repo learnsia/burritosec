@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Running burritoSec in unkernel | burritoSec</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-inner">
+        <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>burritoSec</span>
+            <span class="brand-ver">v0.5.0</span>
+        </a>
+        <nav aria-label="Primary">
+            <ul class="nav-links">
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="features.html">Feature reference</a></li>
+                <li><a href="docker-demo.html">Docker demo</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-secondary btn-sm" href="index.html">Back to site</a>
+    </div>
+</header>
+
+<nav class="doc-nav-bar" aria-label="Documentation pages">
+    <div class="wrap">
+        <ul class="doc-nav-list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="docker-demo.html">Docker demo</a></li>
+            <li><a href="unkernel.html" aria-current="page">unkernel</a></li>
+            <li><a href="readme.html">README</a></li>
+            <li><a href="security.html">Security</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+    </div>
+</nav>
+
+<main class="doc-wrap">
+    <article class="doc-article">
+        <h1>Running burritoSec in unkernel</h1>
+        <p>
+            This runs the burritoSec demo <strong>inside unkernel</strong>, a real Linux kernel compiled to WebAssembly. Both operator capabilities work in the guest:
+        </p>
+        <ul>
+            <li><strong>Web:</strong> <code>multi_rvserver --mode web</code> plus 3 agents; the dashboard API is queried from inside the guest and lists the connected clients.</li>
+            <li><strong>Shell only:</strong> <code>multi_rvserver --mode cli</code> plus 2 agents; the <code>&gt;</code> console is driven with <code>clients</code> and <code>&lt;id&gt; exec</code>.</li>
+        </ul>
+        <p>
+            The burritoSec binaries are <code>aarch64/glibc</code> and the unkernel guest is an <code>aarch64</code> Debian image, so they run <strong>natively in the VM</strong> with no emulation and no Docker-in-Docker.
+        </p>
+
+<pre><code>demo/unkernel/
+├── run.mjs      # boots the guest and runs + verifies both stacks in it
+└── prepare.sh   # pulls the arm64 binaries out of the burrito-demo image</code></pre>
+
+        <h2>Quick start</h2>
+<pre><code>export UNKERNEL_DIR=/path/to/unkernel  # your compatible SDK checkout
+export UNKERNEL_DISTRO=/path/to/compatible/debian.erofs
+export BURRITO_API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+./demo/build.sh
+./demo/unkernel/prepare.sh
+node demo/unkernel/run.mjs</code></pre>
+        <p>
+            The runner requires <code>UNKERNEL_DIR</code>, <code>UNKERNEL_DISTRO</code>, and <code>BURRITO_API_KEY</code>. <code>UNKERNEL_KERNEL</code> overrides the SDK's bundled kernel path, and <code>BURRITO_BIN_DIR</code> overrides the default local <code>demo/unkernel/bin/</code>. The API key is never hardcoded in the source; generate 32 to 128 hexadecimal characters (the example generator produces 64). It is mounted as data from a user-only (<code>0600</code>) temporary file, not interpolated into shell code or printed under Bash tracing. The file is removed when boot and exec finish, including on error.
+        </p>
+        <p>
+            The runner expects a local unkernel SDK checkout and a compatible Debian image; it does not download them automatically.
+        </p>
+
+        <p>You will see the guest kernel boot, followed by both capability checks:</p>
+<pre><code>===== WEB capability: GET /api/clients over bash /dev/tcp =====
+HTTP/1.1 200 OK
+...
+{"success":true,"clients":[
+  {"id":0,"agent_name":"web-debian-linux-unkernel", ...},
+  {"id":1,"agent_name":"web-ubuntu-linux-unkernel", ...},
+  {"id":2,"agent_name":"web-fedora-linux-unkernel", ...}]}
+
+===== SHELL capability: drive the cli console (clients + exec) =====
+ID | Agent Name | Address
+-------------------------
+0 | shell-debian-linux-unkernel | 127.0.0.1:40560
+1 | shell-fedora-linux-unkernel | 127.0.0.1:40572
+&gt; Command 'exec id; uname -a' sent to agent 0
+&gt; [Agent 0]: uid=0(root) gid=0(root) groups=0(root)
+Linux unkernel 7.3.8+ #8cb8e63d42f2 ... aarch64 GNU/Linux</code></pre>
+
+        <h2>How it works</h2>
+        <p><code>run.mjs</code> uses the unkernel Node SDK:</p>
+        <ol>
+            <li><code>createKernel({ distro, mounts })</code> boots the bundled kernel with the cached Debian image and a 9p mount (<code>nodeFs</code>) that exposes <code>demo/unkernel/bin/</code> to the guest at <code>/mnt/burrito</code>.</li>
+            <li>One guest script (<code>vm.exec('/bin/bash', ...)</code>) copies the binaries to <code>/tmp</code>, starts <code>multi_rvserver --mode web</code> plus 3 agents and <code>multi_rvserver --mode cli</code> plus 2 agents, and waits for them to connect.</li>
+            <li>It then checks each capability <strong>from inside the guest</strong>:
+                <ul>
+                    <li>The web dashboard's <code>/api/clients</code> is fetched over bash's <code>/dev/tcp</code> (the minimal Debian base has no <code>curl</code>).</li>
+                    <li>The shell console is driven through a FIFO (<code>/tmp/shell.in</code>) kept open by a background holder, and its output is read back.</li>
+                </ul>
+            </li>
+        </ol>
+
+        <h2>Notes</h2>
+        <ul>
+            <li><strong>No guest network needed:</strong> The stack is self-contained on the guest's loopback (<code>127.0.0.1</code>); the guest has no host network (<code>kwnet: no host network</code>). This matches offline Chromebook lab environments.</li>
+            <li><strong>Why Debian, not Alpine:</strong> The binaries are glibc; Alpine is musl and requires a separate static-musl build. Debian trixie has glibc 2.41.</li>
+            <li><strong>Getting the binaries in:</strong> <code>prepare.sh</code> extracts them from the Docker demo image so there is a single source of truth for the build. Copying the two <code>aarch64</code> binaries into <code>demo/unkernel/bin/</code> by hand works as well.</li>
+        </ul>
+
+        <h2>Making it a browser app</h2>
+        <p>
+            <code>run.mjs</code> is the headless proof. To run it in a browser tab for offline Chromebooks, wrap the same steps in a web page using the unkernel web SDK (<code>unkernel/js/web.ts</code>): boot the VM, mount the binaries, run the same guest script, render <code>/api/clients</code>, and attach an xterm.js terminal to the shell console.
+        </p>
+        <p>
+            Alternatively, <code>unkernel-compose</code> runs the <code>demo/docker-compose.yml</code> stack in the browser with a ready-made UI (dashboard tabs and shared terminal) once the <code>burrito-demo</code> images are reachable in a registry or baked into its data disk.
+        </p>
+    </article>
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <ul class="footer-links">
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="docker-demo.html">Docker demo</a></li>
+            <li><a href="demo.html">3-client demo</a></li>
+            <li><a href="security.html">Security policy</a></li>
+        </ul>
+        <p class="footer-note">burritoSec v0.5.0 documentation</p>
+    </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

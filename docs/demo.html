@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three-client demonstration | burritoSec</title>
+    <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap topbar-inner">
+        <a class="brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>burritoSec</span>
+            <span class="brand-ver">v0.5.0</span>
+        </a>
+        <nav aria-label="Primary">
+            <ul class="nav-links">
+                <li><a href="index.html">Overview</a></li>
+                <li><a href="features.html">Feature reference</a></li>
+                <li><a href="security.html">Security policy</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-secondary btn-sm" href="index.html">Back to site</a>
+    </div>
+</header>
+
+<nav class="doc-nav-bar" aria-label="Documentation pages">
+    <div class="wrap">
+        <ul class="doc-nav-list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="demo.html" aria-current="page">3-client demo</a></li>
+            <li><a href="docker-demo.html">Docker demo</a></li>
+            <li><a href="unkernel.html">unkernel</a></li>
+            <li><a href="readme.html">README</a></li>
+            <li><a href="security.html">Security</a></li>
+            <li><a href="versioning.html">Versioning</a></li>
+            <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+    </div>
+</nav>
+
+<main class="doc-wrap">
+    <article class="doc-article">
+        <h1>Three-client demonstration guide</h1>
+        <p>
+            This walkthrough documents a live three-client exercise covering Windows 11 and two Linux distributions simultaneously. The same <code>multi_rvserver</code> binary drives both the embedded web dashboard (<code>--mode web</code>) and the terminal-only console (<code>--mode cli</code>).
+        </p>
+
+        <nav class="doc-toc" aria-label="On this page">
+            <a href="#topology">1. Lab topology</a>
+            <a href="#cross-platform">2. Cross-platform queries</a>
+            <a href="#platform-spotlights">3. Platform spotlights</a>
+            <a href="#reproduce">4. Reproducing locally</a>
+        </nav>
+
+        <h2 id="topology">1. Lab topology</h2>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead>
+                    <tr><th>Agent ID</th><th>Agent label</th><th>Real guest OS and hostname</th><th>Privilege context</th><th>Transport path</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td class="cmd-name">0</td><td class="cmd-name">debian-12</td><td>Debian GNU/Linux 12 (bookworm), <code>debian-12-lab</code></td><td>UID/GID <code>65532</code>, capabilities dropped</td><td>Local Podman container to <code>127.0.0.1:61179</code></td></tr>
+                    <tr><td class="cmd-name">1</td><td class="cmd-name">fedora-42</td><td>Fedora Linux minimal, <code>fedora-42-lab</code></td><td>UID/GID <code>65532</code>, capabilities dropped</td><td>Local Podman container to <code>127.0.0.1:61179</code></td></tr>
+                    <tr><td class="cmd-name">2</td><td class="cmd-name">ws-01-win11</td><td>Windows 11 (build <code>26200</code>, 25H2), <code>ws-01-win11</code></td><td>Local Administrator / scheduled task on <code>ws-01</code> mesh</td><td><code>ws-01</code> mesh relay to reverse SSH tunnel to <code>127.0.0.1:61179</code></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>
+            Notice how <code>multi_rvserver</code> formats each entry in its client list as <code>&lt;agent_label&gt;-&lt;server_os&gt;-&lt;server_hostname&gt;</code> (reflecting the host running <code>multi_rvserver</code>). Running <code>sysbasic</code> on each agent reveals the real target OS, build, kernel, and guest hostname (<code>debian-12-lab</code>, <code>fedora-42-lab</code>, and <code>ws-01-win11</code>).
+        </p>
+
+        <h2 id="cross-platform">2. Cross-platform queries sent to all three clients</h2>
+        <p>
+            These commands run unchanged on Debian 12, Fedora 42, and Windows 11. In the web dashboard, highlight all three agents and enable <strong>Send to all selected</strong>. In the CLI console, prefix each command with the target agent ID (<code>0</code>, <code>1</code>, or <code>2</code>).
+        </p>
+
+        <h3>Side-by-side verified results</h3>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead>
+                    <tr><th>Query</th><th><code>0</code> Debian 12</th><th><code>1</code> Fedora 42</th><th><code>2</code> Windows 11 (<code>ws-01-win11</code>)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td class="cmd-name">sysbasic</td><td><code>Some("Debian GNU/Linux")</code>, version <code>12</code></td><td><code>Some("Fedora Linux")</code>, version <code>45</code></td><td><code>Some("Windows")</code>, version <code>11 (26200)</code></td></tr>
+                    <tr><td class="cmd-name">kernel</td><td><code>Some("7.2.11-200.fc44.aarch64")</code></td><td><code>Some("7.2.11-200.fc44.aarch64")</code></td><td><code>Some("26200")</code></td></tr>
+                    <tr><td class="cmd-name">memory</td><td><code>16,711,811,072</code> bytes total</td><td><code>16,711,811,072</code> bytes total</td><td><code>4,290,015,232</code> bytes total, <code>738,197,504</code> bytes swap</td></tr>
+                    <tr><td class="cmd-name">pwd</td><td><code>/app</code></td><td><code>/app</code></td><td><code>C:\WINDOWS\system32</code></td></tr>
+                    <tr><td class="cmd-name">exec whoami</td><td><code>65532</code></td><td><code>65532</code></td><td><code>nt authority\system</code></td></tr>
+                    <tr><td class="cmd-name">netstats</td><td>Interfaces and TCP/UDP table</td><td>Interfaces and TCP/UDP table</td><td>Windows adapter and TCP/UDP table</td></tr>
+                    <tr><td class="cmd-name">features</td><td>Lists compiled commands</td><td>Lists compiled commands</td><td>Lists compiled commands (including <code>win-forensics</code>)</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <figure>
+            <img src="assets/screenshots/web-dashboard-3clients.png" alt="Web dashboard running exec whoami across Debian 12, Fedora 42, and Windows 11">
+            <figcaption>Web dashboard: sending <code>exec whoami</code> with <strong>Send to all selected</strong> runs one command across all three operating systems in one click.</figcaption>
+        </figure>
+
+        <figure>
+            <img src="assets/screenshots/cli-console-3clients.png" alt="CLI console listing all three agents and running pwd and sysbasic across Debian 12, Fedora 42, and Windows 11">
+            <figcaption>CLI console (<code>--mode cli</code>): running the same cross-platform queries from the <code>&gt;</code> prompt without starting an HTTP listener.</figcaption>
+        </figure>
+
+        <h2 id="platform-spotlights">3. Platform-specific spotlights</h2>
+        <p>You do not need to run every command on every OS. After establishing shared coverage across all three clients, run the commands that match each operating system.</p>
+
+        <h3>Windows 11 (<code>ws-01-win11</code>) forensics</h3>
+        <p>All five <code>win-forensics</code> commands compiled into <code>x86_64-pc-windows-gnu</code> were exercised live against <code>ws-01-win11</code>:</p>
+        <ol>
+            <li><code>reg_live SOFTWARE\Microsoft\Windows NT\CurrentVersion</code> reads <code>HKLM</code> directly through the Win32 Registry API. Observed real values include <code>CurrentBuild = SZ("26200")</code>, <code>DisplayVersion = SZ("25H2")</code>, <code>BuildLabEx = SZ("26100.1.amd64fre.ge_release.240331-1435")</code>, <code>CompositionEditionID = SZ("Enterprise")</code>, and <code>LCUVer = SZ("10.0.26100.8037")</code>, followed by the key's subkeys.</li>
+            <li><code>reg_analyze C:\BurritoDemo\software.hive</code> parsed an exported hive (<code>reg save HKLM\SOFTWARE C:\BurritoDemo\software.hive /y</code>) and reported <code>Top-level keys: 15</code>, listing <code>Classes</code>, <code>Clients</code>, <code>Google</code>, <code>Microsoft</code>, <code>OpenSSH</code>, <code>Policies</code>, <code>RegisteredApplications</code>, and <code>WOW6432Node</code>.</li>
+            <li><code>prefetch</code> enumerated live entries from <code>C:\Windows\Prefetch</code>, including <code>AGGREGATORHOST.EXE-8DA5EB72.pf</code>, <code>AM_BASE.EXE-3F70DC95.pf</code>, <code>APPACTIONS.EXE-FC361A26.pf</code>, and <code>ARP.EXE-ED14DF84.pf</code>.</li>
+            <li><code>amcache</code> called against the live locked <code>C:\Windows\AppCompat\Programs\Amcache.hve</code> cleanly reported <code>os error 32</code> (file locked by a Windows service) and advised passing a Volume Shadow Copy path.</li>
+            <li><code>memexec &lt;base64_pe&gt;</code> executed a compiled minimal PE fixture reflectively from memory without writing the binary to disk, returning <code>PE executed from memory successfully.</code></li>
+        </ol>
+
+        <figure>
+            <img src="assets/screenshots/web-dashboard-win11-forensics.png" alt="Web dashboard running reg_live against ws-01-win11">
+            <figcaption>Web dashboard: Windows 11 (<code>ws-01-win11</code>) live registry inspection via <code>reg_live</code>.</figcaption>
+        </figure>
+
+        <h3>Linux (Debian 12 and Fedora 42) operations</h3>
+        <ol>
+            <li><code>cronlist</code> and <code>scheduled_tasks</code> enumerated <code>/etc/cron.d/e2scrub_all</code> and systemd timer units on Debian 12 and Fedora 42.</li>
+            <li><code>bodyfile /etc /tmp/debian12-bodyfile.txt</code> and <code>bodyfile /etc /tmp/fedora42-bodyfile.txt</code> produced real forensic timelines: <code>467 files written</code> on Debian 12 and <code>774 files written</code> on Fedora 42, noting unreadable or dangling symlinks under <code>/etc/alternatives</code> and <code>/etc/localtime</code>.</li>
+            <li><code>svcstats</code> checked service state inside a minimal container where systemd is not running, returning <code>No systemd service units found.</code> without hanging.</li>
+            <li><code>netcheck 127.0.0.1 61179</code> and <code>netscan 127.0.0.1 61170 61185</code> exercised the bounded native Tokio scanner (<code>Scanned: 16 ports | Open: 0 | Closed: 16 | Filtered: 0</code>, <code>Duration: 0.00s</code>).</li>
+            <li>File lifecycle round-trip on Debian 12 ran <code>mkdir</code>, <code>upload</code>, <code>cat</code> (returning <code>burritoSec 3-client upload verification</code>), <code>rm</code>, and <code>rmdir</code>.</li>
+            <li><code>triage</code> on Windows 11 and Fedora 42 collected OS triage ZIP archives (<code>win11-triage.zip_agent2</code> at 1,750 bytes and <code>fedora42-triage.zip_agent1</code> at 1,246 bytes) into the dashboard <strong>Collected Files</strong> table.</li>
+        </ol>
+
+        <figure>
+            <img src="assets/screenshots/web-dashboard-linux-collected.png" alt="Web dashboard running bodyfile on Debian 12 with Collected Files expanded">
+            <figcaption>Web dashboard: Debian 12 timeline creation above the expanded <strong>Collected Files</strong> panel with Windows 11 and Fedora triage ZIPs.</figcaption>
+        </figure>
+
+        <figure>
+            <img src="assets/screenshots/cli-platform-commands.png" alt="CLI console running reg_live, reg_analyze, and prefetch on Windows 11 alongside bodyfile on Debian 12 and netscan on Fedora 42">
+            <figcaption>CLI console: Windows 11 forensics alongside Debian 12 <code>bodyfile</code> and Fedora 42 <code>netscan</code>.</figcaption>
+        </figure>
+
+        <h2 id="reproduce">4. Reproducing the local Docker Compose demo</h2>
+        <p>To run the three-Linux-container web stack (Debian 12, Ubuntu 24.04, and Fedora minimal) plus the shell-only console stack on a workstation with Docker or Podman:</p>
+<pre><code>export BURRITO_API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+./demo/build.sh
+docker compose -f demo/docker-compose.yml up -d</code></pre>
+        <p>Open <code>http://localhost:61180</code>, enter <code>BURRITO_API_KEY</code>, and attach the shell-only profile when needed:</p>
+<pre><code>docker compose -f demo/docker-compose.yml --profile shell up -d
+docker compose -f demo/docker-compose.yml attach server-shell</code></pre>
+        <p>See the <a href="docker-demo.html">Docker demo guide</a> for Podman setup and air-gapped deploy bundles, and the <a href="unkernel.html">unkernel guide</a> for the WebAssembly Linux runner.</p>
+    </article>
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <ul class="footer-links">
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="features.html">Feature reference</a></li>
+            <li><a href="docker-demo.html">Docker demo</a></li>
+            <li><a href="unkernel.html">unkernel</a></li>
+            <li><a href="security.html">Security policy</a></li>
+        </ul>
+        <p class="footer-note">burritoSec v0.5.0 documentation</p>
+    </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

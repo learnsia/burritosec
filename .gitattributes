@@ -1,0 +1,38 @@
+# Normalise text files in GitHub checkouts, including on Windows. Binary source
+# fixtures must be marked as binary explicitly if any are added later.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.zip binary
+*.tar binary
+*.ppm binary
+*.hve binary
+*.hive binary
+
+# `git archive` exclusions for the legacy, local-history archive route.
+# scripts/export-source.py also uses an explicit source-file allowlist and
+# should be preferred for a new public repository.
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/MEMORY_BANK.md export-ignore
+/SKILL.md export-ignore
+/PRODUCTION_HARDENING.md export-ignore
+/CONTRIBUTING.md export-ignore
+/VERSIONING.md export-ignore
+/.github/ export-ignore
+/.mimocode/ export-ignore
+/.rtk/ export-ignore
+/.rules/ export-ignore
+/.codegraph/ export-ignore
+/template/ export-ignore
+/scripts/check-source.sh export-ignore
+/scripts/export-source.py export-ignore
+/scripts/version.py export-ignore
+/tests/ export-ignore
+/toRemove/ export-ignore
+/dist/ export-ignore
+/demo/deploy/ export-ignore
+/demo/.buildctx/ export-ignore
+/tests/.buildctx/ export-ignore

@@ -1,0 +1,79 @@
+# Runtime output saved by the server in the checkout directory.
+output/
+
+# Generated test-run evidence stays local and is not source control.
+tests/output/
+
+# Python and editor/machine-local state.
+__pycache__/
+*.py[cod]
+*.log
+*.ppm
+*.hve
+*.hive
+*.evtx
+*.img
+*.tar.gz
+*.zip
+.env
+.env.*
+!.env.example
+.mimocode/
+.rtk/
+template/
+
+# Compiled Windows test payload (rebuild from marker.c).
+tests/windows/marker.exe
+
+# Build artifacts
+target/
+*.o
+*.d
+*.rlib
+*.rmeta
+*.so
+*.d
+
+# Node.js
+node_modules/
+/tests/playwright//tests/playwright/package-lock.json
+
+# Playwright
+test-results/
+playwright-report/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+*.swp
+*.swo
+*~
+
+# Session logs
+*-filename.txt
+
+# CodeGraph index (machine-local generated data)
+.codegraph/
+
+# Generated test-run artifacts
+tests/playwright/web-features-report/
+dist/
+*.tgz
+
+# Runtime output of the API server (save-output / collected artifacts)
+multi_APIrvserver/output/
+multi_APIrvserver/collected/
+
+# Distro test harness staging context (tests/run_distro_tests.sh)
+tests/.buildctx/
+
+# Demo image build staging context (demo/build.sh)
+demo/.buildctx/
+
+# Web deployment bundle built by demo/build.sh deploy
+demo/deploy/
+
+# Extracted aarch64 binaries for the unkernel demo (demo/unkernel/prepare.sh)
+demo/unkernel/bin/

@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>burritoSec - Client Builder</title>
+    <link rel="stylesheet" href="/style.css">
+    <style>
+        .build-layout {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .feature-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .feature-group {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        .feature-group.locked {
+            opacity: 0.5;
+        }
+
+        .feature-badge {
+            font-size: 0.65rem;
+            padding: 2px 6px;
+            border-radius: 8px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .badge-core { background: var(--blue); color: var(--text-heading); }
+        .badge-win { background: var(--purple); color: var(--text-heading); }
+
+        .toggle-switch {
+            position: relative;
+            width: 36px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--border);
+            border-radius: 20px;
+            transition: 0.2s;
+        }
+
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            height: 14px; width: 14px;
+            left: 3px; bottom: 3px;
+            background: var(--card);
+            border-radius: 50%;
+            transition: 0.2s;
+        }
+
+        .toggle-switch input:checked + .toggle-slider { background: var(--green); }
+        .toggle-switch input:checked + .toggle-slider::before { transform: translateX(16px); }
+
+        .toggle-switch.sm { width: 30px; height: 16px; }
+        .toggle-switch.sm .toggle-slider::before { height: 10px; width: 10px; }
+        .toggle-switch.sm input:checked + .toggle-slider::before { transform: translateX(14px); }
+
+        .group-header {
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .group-header:hover { background: var(--card-hover); }
+
+        .group-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .group-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--text-heading);
+        }
+
+        .group-commands { padding: 2px 0; }
+
+        .cmd-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 16px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .cmd-row:hover { background: var(--card-hover); }
+
+        .cmd-row.on { background: rgba(168, 216, 185, 0.06); }
+        [data-theme="dark"] .cmd-row.on { background: rgba(158, 206, 106, 0.06); }
+
+        .cmd-info {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .cmd-name {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: var(--text-heading);
+        }
+
+        .cmd-desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .cmd-deps {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            font-style: italic;
+            white-space: nowrap;
+        }
+
+        .build-preview {
+            background: var(--code-bg);
+            border: 1px solid var(--code-border);
+            border-radius: var(--radius);
+            padding: 12px 16px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.82rem;
+            line-height: 1.6;
+            margin-bottom: 12px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            overflow-wrap: break-word;
+        }
+
+        .build-stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 8px;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            flex-wrap: wrap;
+        }
+
+        .build-stats span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stat-value {
+            font-weight: 600;
+            color: var(--text-heading);
+        }
+
+        .binary-name {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.8rem;
+            color: var(--text);
+            word-break: break-all;
+            overflow-wrap: break-word;
+            margin-top: 4px;
+        }
+
+        .build-output {
+            background: var(--code-bg);
+            border: 1px solid var(--code-border);
+            border-radius: var(--radius);
+            padding: 12px 16px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.5;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            min-height: 60px;
+            color: var(--text);
+        }
+
+        .build-output:empty::before {
+            content: "Build output will appear here...";
+            color: var(--text-muted);
+            opacity: 0.5;
+            font-style: italic;
+        }
+
+        .build-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-top: 16px;
+        }
+
+        .build-btn {
+            padding: 10px 28px;
+            background: var(--green);
+            color: var(--text-heading);
+            border: none;
+            border-radius: var(--radius);
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .build-btn:hover:not(:disabled) { background: var(--green-dark); box-shadow: var(--shadow-sm); }
+        .build-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .download-btn {
+            padding: 10px 24px;
+            background: var(--blue);
+            color: var(--text-heading);
+            border: none;
+            border-radius: var(--radius);
+            font-weight: 500;
+            font-size: 0.9rem;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.2s ease;
+        }
+
+        .download-btn:hover { background: var(--blue-dark); box-shadow: var(--shadow-sm); }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            text-decoration: none;
+            margin-bottom: 16px;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover { color: var(--text); }
+
+        .section-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .status-idle { background: var(--code-bg); color: var(--text-muted); }
+        .status-building { background: var(--yellow); color: var(--text-heading); }
+        .status-success { background: var(--green); color: var(--text-heading); }
+        .status-error { background: var(--red); color: var(--text-heading); }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="header-left">
+            <h1>burritoSec</h1>
+            <div class="header-subtitle">Client Builder - Select features and compile a custom agent</div>
+        </div>
+        <div class="header-controls">
+            <div class="api-key-group">
+                <label for="api-key-input">API Key:</label>
+                <input type="password" id="api-key-input" class="api-key-input"
+                    placeholder="Enter API key" autocomplete="off">
+            </div>
+            <button id="theme-toggle" class="theme-toggle">Dark</button>
+        </div>
+    </div>
+
+    <div class="build-layout">
+
+        <a href="/" class="back-link">&#8592; Back to Dashboard</a>
+
+        <!-- Target Platform -->
+        <div class="card">
+            <h2>Target Platform</h2>
+            <div style="display:flex;gap:10px;margin-top:8px">
+                <button class="send-btn" id="btn-linux" onclick="setPlatform('linux')" style="background:var(--green)">Linux</button>
+                <button class="send-btn" id="btn-windows" onclick="setPlatform('windows')">Windows</button>
+                <button class="send-btn" id="btn-macos" onclick="setPlatform('macos')">macOS</button>
+            </div>
+        </div>
+
+        <!-- Build Profile -->
+        <div class="card">
+            <h2>Build Profile</h2>
+            <div style="display:flex;gap:10px;margin-top:8px">
+                <button class="send-btn" id="btn-release" onclick="setProfile('release')" style="background:var(--green)">Release (optimized)</button>
+                <button class="send-btn" id="btn-debug" onclick="setProfile('debug')">Debug (faster compile)</button>
+            </div>
+            <p class="form-note" style="margin-top:8px">
+                Release: slower compile, smaller/faster binary. Debug: faster compile, larger binary with debug symbols.
+            </p>
+        </div>
+
+        <!-- Feature Selection -->
+        <div class="card">
+            <h2>Features</h2>
+            <p class="form-note" style="margin-bottom:12px">Toggle features to include in your custom build. Core is always included.</p>
+
+            <div class="feature-grid" id="feature-grid">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- Build Command Preview -->
+        <div class="card">
+            <h2>Build Command</h2>
+            <div class="build-preview" id="build-preview">cargo build --release --no-default-features</div>
+            <div class="build-stats">
+                <span>Features: <span class="stat-value" id="stat-features">0</span></span>
+                <span>Output: <span class="stat-value" id="stat-output">target/release/</span></span>
+            </div>
+            <div class="binary-name">Binary: <span id="stat-binary">multi_rvclient_linux</span></div>
+        </div>
+            <div style="margin-top:6px;font-size:0.82rem;color:var(--text-muted)">
+                Binary: <span id="stat-binary" style="font-family:'JetBrains Mono','Fira Code',monospace;color:var(--text)">multi_rvclient_linux_forensic_netscan_ssh</span>
+            </div>
+        </div>
+
+        <!-- Build Actions -->
+        <div class="card">
+            <div class="build-actions">
+                <button class="build-btn" id="build-btn" onclick="startBuild()">Build Client</button>
+                <span id="build-status" class="status-badge status-idle">Idle</span>
+                <a id="download-link" class="download-btn" style="display:none" download>Download Binary</a>
+            </div>
+        </div>
+
+        <!-- Build Output -->
+        <div class="card">
+            <h2>Build Output</h2>
+            <div class="build-output" id="build-output"></div>
+        </div>
+
+    </div>
+
+    <script src="/build.js"></script>
+    <script>
+        // Theme and API key from parent dashboard
+        function loadTheme() {
+            const saved = localStorage.getItem('burritosec-theme');
+            if (saved) document.documentElement.setAttribute('data-theme', saved);
+        }
+        function toggleTheme() {
+            const current = document.documentElement.getAttribute('data-theme');
+            const next = current === 'dark' ? null : 'dark';
+            if (next) {
+                document.documentElement.setAttribute('data-theme', next);
+                localStorage.setItem('burritosec-theme', next);
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+                localStorage.setItem('burritosec-theme', 'light');
+            }
+            const btn = document.getElementById('theme-toggle');
+            if (btn) btn.textContent = next === 'dark' ? '\u2600\uFE0F Light' : '\uD83C\uDF19 Dark';
+        }
+        function getApiKey() {
+            const input = document.getElementById('api-key-input');
+            return input ? input.value.trim() : '';
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            loadTheme();
+            const saved = localStorage.getItem('burritosec-apikey');
+            if (saved) document.getElementById('api-key-input').value = saved;
+            document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+            document.getElementById('api-key-input').addEventListener('change', function() {
+                localStorage.setItem('burritosec-apikey', this.value);
+            });
+            initBuildPage();
+        });
+    </script>
+</body>
+</html>
