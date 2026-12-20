@@ -3,9 +3,9 @@ name = "crypto_utils"
 version = "0.5.0"
 edition = "2021"
 
-# Source distribution, not a crates.io package. The project-wide license has
-# not been selected; do not imply that one of the vendored dependencies licenses
-# this project's own source.
+# Source distribution, not a crates.io package (burritoSec itself is MIT
+# licensed; see the repository LICENSE). Keep publish = false and do not imply
+# that vendored dependency licenses cover this project's own source.
 publish = false
 
 [dependencies]

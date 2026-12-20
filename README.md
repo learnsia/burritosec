@@ -1,17 +1,40 @@
 # burritoSec
 
-Rust tooling for authorized adversary simulation and distributed automation in
-isolated security-training labs. The full stack pairs a command server with
-agents that execute commands and transfer files over TCP.
+Rust tooling for authorized adversary simulation, incident-response exercises, and
+distributed automation in isolated security-training labs. The full stack pairs
+a command server with feature-gated agents that execute commands, transfer
+files, and collect triage artifacts over TCP.
 
-> **Lab-only research source.** These are powerful C2/orchestration tools, not
-> a hardened production deployment. Read [SECURITY.md](SECURITY.md) before
-> running them. Only test systems you own or have explicit authorization to use.
+> **For education and authorized adversary emulation only.** These are powerful
+> C2 and orchestration tools built for controlled lab environments, not hardened
+> production software. Read [SECURITY.md](SECURITY.md) before running them, and
+> only test systems you own or have explicit authorization to use.
 >
-> **Distribution status:** `0.5.0` is the first unified, unreleased development
-> baseline, licensed under the [MIT License](LICENSE). Report security issues
-> privately as described in [SECURITY.md](SECURITY.md). Vendored dependency
-> licenses apply only to their respective upstream crates.
+> **Distribution status:** `0.5.0` is licensed under the [MIT License](LICENSE).
+> Report security issues privately as described in [SECURITY.md](SECURITY.md).
+> Third-party crates retain their own upstream licenses (see
+> [Third-party crates and acknowledgments](#third-party-crates-and-acknowledgments)).
+
+## Overview
+
+burritoSec gives cybersecurity instructors, students, and lab operators a
+single-binary server and lightweight cross-platform agents for hands-on training:
+
+- **Two interfaces, one server (`multi_rvserver`):** an embedded HTMX web
+  dashboard (`--mode web`, default `http://localhost:61180`) with live
+  WebSocket updates, a custom client builder (`/build`), and a shell-only
+  terminal console (`--mode cli`).
+- **44 feature-gated commands (`multi_rvclient`):** pick only the capability
+  groups your lab needs (`core`, `forensic`, `netscan`, `smb`, `ssh`,
+  `win-forensics`) across Linux, macOS, and Windows.
+- **Optional message protection (`crypto_utils`):** HMAC-SHA256
+  challenge-response authentication (`--psk`) and AES-256-GCM encryption
+  (`--encrypt`).
+- **Portable lab demos (`demo/`):** a turnkey Docker/Podman Compose stack with
+  three Linux distros, plus an `unkernel` WebAssembly Linux runner for offline
+  lab environments.
+- **Full web documentation:** browse the static site in `docs/index.html` and
+  the complete command/API reference in `docs/features.html`.
 
 ## Quick demo (Docker or Podman Compose)
 
@@ -163,6 +186,44 @@ cargo test --locked --manifest-path multi_APIrvclient/Cargo.toml
 cargo test --locked --manifest-path crypto_utils/Cargo.toml
 cargo test --locked --manifest-path downloader/Cargo.toml
 ```
+
+## Third-party crates and acknowledgments
+
+burritoSec builds on the work of open-source Rust projects across digital
+forensics, Windows internals, networking, and cryptography. Thank you to all
+of the upstream maintainers.
+
+### Forensics, Windows, and network crates
+
+| Crate / Project | Used for | Upstream link |
+|---|---|---|
+| `frnsc-amcache` | Windows `Amcache.hve` parser (`amcache` command). Vendored in `multi_APIrvclient/vendor/frnsc-amcache/` with its upstream MIT `LICENSE` and a small constructor patch. | [ForensicRS/frnsc-amcache](https://github.com/ForensicRS/frnsc-amcache) |
+| `forensic-rs` | Core forensic traits and filesystem abstraction (`reg_read`, `reg_live`, `reg_analyze`, `amcache`) | [ForensicRS/forensic-rs](https://github.com/ForensicRS/forensic-rs) |
+| `frnsc-hive` | Offline Windows Registry hive parser (`reg_read`, `reg_analyze`, `amcache`) | [ForensicRS/frnsc-hive](https://github.com/ForensicRS/frnsc-hive) |
+| `frnsc-liveregistry-rs` | Live Windows Registry inspection (`reg_live`, Windows) | [ForensicRS/frnsc-liveregistry-rs](https://github.com/ForensicRS/frnsc-liveregistry-rs) |
+| `frnsc-prefetch` | Windows Prefetch (`.pf`) parser (`prefetch`, Windows) | [ForensicRS/frnsc-prefetch](https://github.com/ForensicRS/frnsc-prefetch) |
+| `mbr-forensic` | MBR and GPT partition parser (`mbr_analyze`) | [SecurityRonin/mbr-forensic](https://github.com/SecurityRonin/mbr-forensic) |
+| `memexec` | Reflective in-memory PE execution (`memexec`, Windows-only; GPL-3.0) | [eddieivan01/memexec](https://github.com/eddieivan01/memexec) |
+| `smolder` | SMB client library (`connect_smb`, `remote_exec`, `disconnect_smb`) | [M00NLIG7/smolder](https://github.com/M00NLIG7/smolder) |
+| `windows` | Win32 API bindings for Windows builds | [microsoft/windows-rs](https://github.com/microsoft/windows-rs) |
+
+### Core Rust crates
+
+| Crate / Project | Used for | Upstream link |
+|---|---|---|
+| `tungstenite` | WebSocket server for live dashboard updates | [snapview/tungstenite-rs](https://github.com/snapview/tungstenite-rs) |
+| `tokio` | Async runtime for TCP scanning, SMB, and the downloader | [tokio-rs/tokio](https://github.com/tokio-rs/tokio) |
+| `reqwest` | HTTP client with rustls TLS (`downloader`) | [seanmonstar/reqwest](https://github.com/seanmonstar/reqwest) |
+| `port_check` | TCP port availability check (`downloader`) | [ufoscout/port-check-rs](https://github.com/ufoscout/port-check-rs) |
+| `sysinfo` | Cross-platform system and process metrics | [GuillaumeGomez/sysinfo](https://github.com/GuillaumeGomez/sysinfo) |
+| `zip` | ZIP archive handling with pure-Rust bzip2 (`triage`, `collect`) | [zip-rs/zip2](https://github.com/zip-rs/zip2) |
+| `clap` | Command-line argument parsing | [clap-rs/clap](https://github.com/clap-rs/clap) |
+| `serde` & `serde_json` | JSON serialization for the HTTP API | [serde-rs/serde](https://github.com/serde-rs/serde), [serde-rs/json](https://github.com/serde-rs/json) |
+| RustCrypto (`aes-gcm`, `sha2`, `hmac`) | Optional AES-256-GCM encryption and HMAC-SHA256 auth | [RustCrypto/AEADs](https://github.com/RustCrypto/AEADs), [RustCrypto/hashes](https://github.com/RustCrypto/hashes), [RustCrypto/MACs](https://github.com/RustCrypto/MACs) |
+| `base64`, `hostname`, `rand` | File-transfer encoding, agent host tags, nonces/challenges | [rust-base64](https://github.com/marshallpierce/rust-base64), [hostname](https://github.com/svartalf/hostname), [rand](https://github.com/rust-random/rand) |
+
+Each third-party crate retains its own upstream license; burritoSec's MIT
+license applies only to burritoSec's own source code.
 
 ## AI assistance
 

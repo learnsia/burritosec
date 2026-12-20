@@ -45,16 +45,28 @@
     <article class="doc-article">
         <h1>burritoSec</h1>
         <p>
-            Rust tooling for authorized adversary simulation and distributed automation in isolated security-training labs. The full stack pairs a command server with agents that execute commands and transfer files over TCP.
+            Rust tooling for authorized adversary simulation, incident-response exercises, and distributed automation in isolated security-training labs. The full stack pairs a command server with feature-gated agents that execute commands, transfer files, and collect triage artifacts over TCP.
         </p>
         <blockquote>
             <p>
-                <strong>Lab-only research source.</strong> These are powerful C2 and orchestration tools, not a hardened production deployment. Read <a href="security.html">Security policy</a> before running them. Only test systems you own or have explicit authorization to use.
+                <strong>For education and authorized adversary emulation only.</strong> These are powerful C2 and orchestration tools built for controlled lab environments, not hardened production software. Read <a href="security.html">Security policy</a> before running them, and only test systems you own or have explicit authorization to use.
             </p>
             <p>
-                <strong>Distribution status:</strong> <code>0.5.0</code> is the first unified, unreleased development baseline, licensed under the <strong>MIT License</strong>. Report security issues privately as described in the <a href="security.html">Security policy</a>. Vendored dependency licenses apply only to their respective upstream crates.
+                <strong>Distribution status:</strong> <code>0.5.0</code> is licensed under the <strong>MIT License</strong> (root <code>LICENSE</code>). Report security issues privately as described in the <a href="security.html">Security policy</a>. Third-party crates retain their own upstream licenses (see acknowledgments below).
             </p>
         </blockquote>
+
+        <h2>Overview</h2>
+        <p>
+            burritoSec gives cybersecurity instructors, students, and lab operators a single-binary server and lightweight cross-platform agents for hands-on training:
+        </p>
+        <ul>
+            <li><strong>Two interfaces, one server (<code>multi_rvserver</code>):</strong> an embedded HTMX web dashboard (<code>--mode web</code>, default <code>http://localhost:61180</code>) with live WebSocket updates, a custom client builder (<code>/build</code>), and a shell-only terminal console (<code>--mode cli</code>).</li>
+            <li><strong>44 feature-gated commands (<code>multi_rvclient</code>):</strong> pick only the capability groups your lab needs (<code>core</code>, <code>forensic</code>, <code>netscan</code>, <code>smb</code>, <code>ssh</code>, <code>win-forensics</code>) across Linux, macOS, and Windows.</li>
+            <li><strong>Optional message protection (<code>crypto_utils</code>):</strong> HMAC-SHA256 challenge-response authentication (<code>--psk</code>) and AES-256-GCM encryption (<code>--encrypt</code>).</li>
+            <li><strong>Portable lab demos (<code>demo/</code>):</strong> a turnkey Docker/Podman Compose stack with three Linux distros, plus an <code>unkernel</code> WebAssembly Linux runner for offline lab environments.</li>
+            <li><strong>Full web documentation:</strong> browse the <a href="index.html">overview site</a> and the <a href="features.html">complete command and API reference</a>.</li>
+        </ul>
 
         <h2>Quick demo (Docker or Podman Compose)</h2>
         <p>
@@ -163,6 +175,51 @@ export BURRITO_PSK="$(python3 -c 'import secrets; print(secrets.token_hex(32))')
 cargo test --locked --manifest-path multi_APIrvclient/Cargo.toml
 cargo test --locked --manifest-path crypto_utils/Cargo.toml
 cargo test --locked --manifest-path downloader/Cargo.toml</code></pre>
+
+        <h2>Third-party crates and acknowledgments</h2>
+        <p>
+            burritoSec builds on the work of open-source Rust projects across digital forensics, Windows internals, networking, and cryptography. Thank you to all of the upstream maintainers.
+        </p>
+
+        <h3>Forensics, Windows, and network crates</h3>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Crate / Project</th><th>Used for</th><th>Upstream link</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">frnsc-amcache</td><td>Windows <code>Amcache.hve</code> parser (<code>amcache</code> command). Vendored in <code>multi_APIrvclient/vendor/frnsc-amcache/</code> with its upstream MIT <code>LICENSE</code> and a small constructor patch.</td><td><a href="https://github.com/ForensicRS/frnsc-amcache">ForensicRS/frnsc-amcache</a></td></tr>
+                    <tr><td class="cmd-name">forensic-rs</td><td>Core forensic traits and filesystem abstraction (<code>reg_read</code>, <code>reg_live</code>, <code>reg_analyze</code>, <code>amcache</code>)</td><td><a href="https://github.com/ForensicRS/forensic-rs">ForensicRS/forensic-rs</a></td></tr>
+                    <tr><td class="cmd-name">frnsc-hive</td><td>Offline Windows Registry hive parser (<code>reg_read</code>, <code>reg_analyze</code>, <code>amcache</code>)</td><td><a href="https://github.com/ForensicRS/frnsc-hive">ForensicRS/frnsc-hive</a></td></tr>
+                    <tr><td class="cmd-name">frnsc-liveregistry-rs</td><td>Live Windows Registry inspection (<code>reg_live</code>, Windows)</td><td><a href="https://github.com/ForensicRS/frnsc-liveregistry-rs">ForensicRS/frnsc-liveregistry-rs</a></td></tr>
+                    <tr><td class="cmd-name">frnsc-prefetch</td><td>Windows Prefetch (<code>.pf</code>) parser (<code>prefetch</code>, Windows)</td><td><a href="https://github.com/ForensicRS/frnsc-prefetch">ForensicRS/frnsc-prefetch</a></td></tr>
+                    <tr><td class="cmd-name">mbr-forensic</td><td>MBR and GPT partition parser (<code>mbr_analyze</code>)</td><td><a href="https://github.com/SecurityRonin/mbr-forensic">SecurityRonin/mbr-forensic</a></td></tr>
+                    <tr><td class="cmd-name">memexec</td><td>Reflective in-memory PE execution (<code>memexec</code>, Windows-only; GPL-3.0)</td><td><a href="https://github.com/eddieivan01/memexec">eddieivan01/memexec</a></td></tr>
+                    <tr><td class="cmd-name">smolder</td><td>SMB client library (<code>connect_smb</code>, <code>remote_exec</code>, <code>disconnect_smb</code>)</td><td><a href="https://github.com/M00NLIG7/smolder">M00NLIG7/smolder</a></td></tr>
+                    <tr><td class="cmd-name">windows</td><td>Win32 API bindings for Windows builds</td><td><a href="https://github.com/microsoft/windows-rs">microsoft/windows-rs</a></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Core Rust crates</h3>
+        <div class="table-wrap">
+            <table class="cmd-table">
+                <thead><tr><th>Crate / Project</th><th>Used for</th><th>Upstream link</th></tr></thead>
+                <tbody>
+                    <tr><td class="cmd-name">tungstenite</td><td>WebSocket server for live dashboard updates</td><td><a href="https://github.com/snapview/tungstenite-rs">snapview/tungstenite-rs</a></td></tr>
+                    <tr><td class="cmd-name">tokio</td><td>Async runtime for TCP scanning, SMB, and the downloader</td><td><a href="https://github.com/tokio-rs/tokio">tokio-rs/tokio</a></td></tr>
+                    <tr><td class="cmd-name">reqwest</td><td>HTTP client with rustls TLS (<code>downloader</code>)</td><td><a href="https://github.com/seanmonstar/reqwest">seanmonstar/reqwest</a></td></tr>
+                    <tr><td class="cmd-name">port_check</td><td>TCP port availability check (<code>downloader</code>)</td><td><a href="https://github.com/ufoscout/port-check-rs">ufoscout/port-check-rs</a></td></tr>
+                    <tr><td class="cmd-name">sysinfo</td><td>Cross-platform system and process metrics</td><td><a href="https://github.com/GuillaumeGomez/sysinfo">GuillaumeGomez/sysinfo</a></td></tr>
+                    <tr><td class="cmd-name">zip</td><td>ZIP archive handling with pure-Rust bzip2 (<code>triage</code>, <code>collect</code>)</td><td><a href="https://github.com/zip-rs/zip2">zip-rs/zip2</a></td></tr>
+                    <tr><td class="cmd-name">clap</td><td>Command-line argument parsing</td><td><a href="https://github.com/clap-rs/clap">clap-rs/clap</a></td></tr>
+                    <tr><td class="cmd-name">serde &amp; serde_json</td><td>JSON serialization for the HTTP API</td><td><a href="https://github.com/serde-rs/serde">serde-rs/serde</a>, <a href="https://github.com/serde-rs/json">serde-rs/json</a></td></tr>
+                    <tr><td class="cmd-name">RustCrypto (aes-gcm, sha2, hmac)</td><td>Optional AES-256-GCM encryption and HMAC-SHA256 auth</td><td><a href="https://github.com/RustCrypto/AEADs">AEADs</a>, <a href="https://github.com/RustCrypto/hashes">hashes</a>, <a href="https://github.com/RustCrypto/MACs">MACs</a></td></tr>
+                    <tr><td class="cmd-name">base64, hostname, rand</td><td>File-transfer encoding, agent host tags, nonces/challenges</td><td><a href="https://github.com/marshallpierce/rust-base64">rust-base64</a>, <a href="https://github.com/svartalf/hostname">hostname</a>, <a href="https://github.com/rust-random/rand">rand</a></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>
+            Each third-party crate retains its own upstream license; burritoSec's MIT license applies only to burritoSec's own source code.
+        </p>
 
         <h2>AI assistance</h2>
         <p>
